@@ -82,7 +82,8 @@ namespace Aether.Protocols.Beautify
         /// 之后每次重放就是一次 SystemParametersInfo，几十毫秒。
         /// </summary>
         public static string ConvertToJpg(string sourcePath, string destDir,
-                                          int maxWidth = 1920, int quality = 95)
+                                          int maxWidth = 1920, int quality = 95,
+                                          ILogSink log = null)
         {
             if (string.IsNullOrWhiteSpace(sourcePath) || !File.Exists(sourcePath)) return null;
 
@@ -95,7 +96,11 @@ namespace Aether.Protocols.Beautify
                 if (File.Exists(outPath) && new FileInfo(outPath).Length > 0) return outPath;
 
                 using var src = LoadUnlocked(sourcePath);
-                if (src == null) return null;
+                if (src == null)
+                {
+                    log?.Warn($"壁纸解码失败：{Path.GetFileName(sourcePath)}（文件可能不完整）");
+                    return null;
+                }
 
                 Bitmap work = src;
                 if (src.Width > maxWidth)
@@ -106,12 +111,16 @@ namespace Aether.Protocols.Beautify
 
                 try
                 {
+                    // 0 字节残留会让 GDI+ 直接失败，先清掉
+                    try { if (File.Exists(outPath)) File.Delete(outPath); } catch { }
+
                     var codec = GetJpegCodec();
                     if (codec != null)
                     {
                         var ps = new EncoderParameters(1);
                         ps.Param[0] = new EncoderParameter(Encoder.Quality, (long)quality);
                         work.Save(outPath, codec, ps);
+                        ps.Dispose();
                     }
                     else
                     {
@@ -125,8 +134,9 @@ namespace Aether.Protocols.Beautify
 
                 return outPath;
             }
-            catch
+            catch (Exception ex)
             {
+                log?.Warn($"壁纸转 JPG 失败 {Path.GetFileName(sourcePath)}: {ex.GetType().Name}: {ex.Message}");
                 return null;
             }
         }
@@ -170,16 +180,40 @@ namespace Aether.Protocols.Beautify
             return sb.ToString();
         }
 
-        /// <summary>先读进内存再解码，避免 Bitmap 锁住源文件导致后续无法替换。</summary>
+        /// <summary>
+        /// 读成独立位图，不锁源文件。
+        ///
+        /// 关键：GDI+ 的 Bitmap(Stream) 会延迟读取，流一旦关闭后续 Save 就抛
+        /// "A generic error occurred in GDI+"。所以这里立刻克隆到自有位图，
+        /// 克隆完成后再释放流。
+        /// </summary>
         private static Bitmap LoadUnlocked(string path)
         {
+            MemoryStream ms = null;
+            Bitmap raw = null;
             try
             {
                 var bytes = File.ReadAllBytes(path);
-                using var ms = new MemoryStream(bytes);
-                return new Bitmap(ms);
+                ms = new MemoryStream(bytes);
+                raw = new Bitmap(ms);
+
+                var copy = new Bitmap(raw.Width, raw.Height, PixelFormat.Format32bppArgb);
+                using (var g = Graphics.FromImage(copy))
+                {
+                    g.CompositingMode = CompositingMode.SourceCopy;
+                    g.DrawImage(raw, new Rectangle(0, 0, raw.Width, raw.Height));
+                }
+                return copy;
             }
-            catch { return null; }
+            catch
+            {
+                return null;
+            }
+            finally
+            {
+                try { raw?.Dispose(); } catch { }
+                try { ms?.Dispose(); } catch { }
+            }
         }
 
         private static ImageCodecInfo GetJpegCodec()

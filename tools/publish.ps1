@@ -53,10 +53,19 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # ---- 拷贝外置内容 ----
+# csproj 里的 None 项已经会把 modules\ 带进 publish 输出；
+# 这里再补一次是为了防止某些配置下没带全，所以用 "$Modules\*" 而不是目录本身
+# —— 后者会在目标已存在时创建 modules\modules\。
 $Modules = Join-Path $Root 'modules'
 if (Test-Path $Modules) {
-    Copy-Item $Modules (Join-Path $Output 'modules') -Recurse -Force
+    $destModules = Join-Path $Output 'modules'
+    if (-not (Test-Path $destModules)) { New-Item -ItemType Directory -Path $destModules -Force | Out-Null }
+    Copy-Item "$Modules\*" $destModules -Recurse -Force
 }
+
+# ---- 素材仓库（壁纸 / 图标）----
+# 目标机断网时靠本地已下载的素材工作，但首次使用需要能拉到；
+# 这里不打包素材，目标机直接从 GitHub 拉，避免发布体积膨胀。
 
 # ---- 统计 ----
 $files = Get-ChildItem $Output -Recurse -File

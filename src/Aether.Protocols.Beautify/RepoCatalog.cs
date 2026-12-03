@@ -268,7 +268,7 @@ namespace Aether.Protocols.Beautify
                 }
                 else
                 {
-                    var jpg = ThumbService.ConvertToJpg(tmpPath, dir, 1920, 95);
+                    var jpg = ThumbService.ConvertToJpg(tmpPath, dir, 1920, 95, _log);
                     if (jpg == null)
                     {
                         _log.Warn($"壁纸转换失败：{item.Id}");

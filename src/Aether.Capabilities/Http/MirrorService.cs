@@ -136,11 +136,19 @@ namespace Aether.Capabilities.Http
         {
             var host = HostOf(url);
             if (host == null) return;
+
+            bool changed;
             lock (_lock)
             {
+                changed = !_probeCache.TryGetValue(host, out var old) || old.ok != ok;
                 _probeCache[host] = (ok, DateTime.Now.AddHours(24));
             }
-            _log.Info($"镜像探测结果：{host} {(ok ? "可用" : "不可用")}（记忆 24h）");
+
+            // 只在状态翻转时记一条，否则每下载一个文件都刷屏
+            if (changed)
+            {
+                _log.Info($"镜像探测结果：{host} {(ok ? "可用" : "不可用")}（记忆 24h）");
+            }
         }
 
         private static string HostOf(string url)

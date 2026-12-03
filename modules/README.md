@@ -132,21 +132,91 @@ namespace MyNamespace
 | `ctx.Paths.Expand("${DATA}")` | 路径变量展开（见 docs §7.5） |
 | `ctx.Config.Get<T>(id)` / `Set` | 本协议的配置，存 `data\config\<id>.json` |
 | `ctx.Log.Info/Warn/Error` | 结构化日志，自动进 UI 和文件 |
+| `ctx.LogSink` | 窄接口版本，交给能力层用 |
 | `ctx.IsElevated` | 是否管理员 |
 | `ctx.Render` | 渲染档位（A/B/C/D）、Tier、DWM 状态 |
+
+### 能力层（M2 起可用）
+
+不用自己写 P/Invoke，这些都已封装好并带降级：
+
+| 能力 | 主要方法 |
+|---|---|
+| `ctx.Registry` | `GetString/SetString/DeleteKey/KeyExists`，**每次写入前自动快照**，可 `Restore` |
+| `ctx.Shell` | `EnumerateDesktopLinks/SetIcon/ResetIcon/GetIconLocation/CreateShortcut/NotifyChanged` |
+| `ctx.Icon` | `ConvertToIco(png, ico)` → 7 帧（16/24/32/48/64/128/256） |
+| `ctx.Wallpaper` | `Apply(path, style)` / `Current` / `IsApplied` |
+| `ctx.Processes` | `Find/Kill`（四级降级：Kill → taskkill /t → sc stop → 引导） |
+| `ctx.Http` | `GetStringAsync/GetBytesAsync/DownloadAsync`，自动走镜像链 + 断点续传 + SHA256 校验 |
+
+## 带 UI 的协议
+
+协议可以自带 WPF 界面。`protocol.json` 里填 `view`：
+
+```jsonc
+{
+  "view": "MyNamespace.Views.MyProtocolView"
+}
+```
+
+主程序会反射创建这个类型，如果它实现了 `IProtocolView` 就注入上下文：
+
+```csharp
+using System.Windows.Controls;
+using Aether.Core.Protocols;
+
+namespace MyNamespace.Views
+{
+    public partial class MyProtocolView : UserControl, IProtocolView
+    {
+        public MyProtocolView() => InitializeComponent();
+
+        public void Initialize(IContext ctx, IProtocol protocol)
+        {
+            DataContext = new MyViewModel(ctx, protocol);
+        }
+    }
+}
+```
+
+模块项目的 csproj 要加：
+
+```xml
+<TargetFramework>net6.0-windows</TargetFramework>
+<UseWPF>true</UseWPF>
+<CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+```
+
+**三个坑**（`Aether.Protocols.Beautify` 全踩过）：
+
+| 坑 | 表现 | 解决 |
+|---|---|---|
+| 设了 `<UICulture>` | BAML 被编进卫星程序集，`InitializeComponent()` 找不到资源 | 不要设 |
+| `async Main` + `[STAThread]` | 编译器的同步包装不继承 STAThread，构造 `UserControl` 抛「必须为 STA」 | 同步 `Main` 内部调 async |
+| `ProjectReference` 加 `Private="false"` | 编译期引用了但运行期找不到 dll | 要直接 `new` 的类型必须让 dll 复制过去 |
+
+MVVM 基类在 `Aether.Core.Mvvm`（`ViewModelBase` / `RelayCommand`），Core 不引用 WPF，模块可直接用。
+注意 `RelayCommand` 不挂 WPF 的 `CommandManager`，改状态后要显式 `RaiseCanExecuteChanged()`。
+
+**建议**：界面里重新定义一份配色，不要引用主程序的 `Themes/Colors.xaml` ——
+模块自包含，主程序换主题不会把模块搞崩。
 
 ## 硬性要求
 
 1. **幂等**：跑 1 次和 100 次结果一致
 2. **只写 D 盘**：配置、缓存、产物全部落 `${DATA}`，绝不碰 `%LOCALAPPDATA%`
-3. **不引 WPF**：协议层不依赖 UI，才能单测和降级
+3. **逻辑层不引 WPF**：`IProtocol` 实现本身不依赖 UI，才能单测和降级。
+   需要界面的部分单独放 `Views/`，走 `IProtocolView` 注入
 4. **失败要能解释**：`ActionResult.Fail` 的 message 要写清"为什么"和"下一步怎么办"
 
 ## 当前状态
 
-M1 阶段模块加载器已就绪，但还没有任何协议实现。M3–M6 会依次加入：
+| 协议 | 状态 |
+|---|---|
+| `desktop-beautify` 桌面美化 | ✅ M3 完成，带自绘界面 |
+| `diagnostics` 诊断中心 | 🔧 骨架可用（5 步流水线），M5 补完整版 |
+| `oneclick-optimize` 一键优化 | ⏳ M4 |
+| `downloader` 资源下载 | ⏳ M6 |
 
-- `desktop-beautify` 桌面美化
-- `oneclick-optimize` 一键优化
-- `downloader` 资源下载
-- `diagnostics` 诊断中心
+现成参考实现看 `src/Aether.Protocols.Beautify/`：
+壁纸网格、逐 `.lnk` 换图标、断网三级降级、协议视图宿主、缩略图缓存全在里面。

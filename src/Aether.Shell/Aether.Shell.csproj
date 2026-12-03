@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -21,6 +21,27 @@
   <ItemGroup>
     <ProjectReference Include="..\Aether.Core\Aether.Core.csproj" />
     <ProjectReference Include="..\Aether.Foundation\Aether.Foundation.csproj" />
+  </ItemGroup>
+
+  <!-- ==================================================================
+       模块构建顺序
+       ReferenceOutputAssembly=false：只保证先构建模块，不把模块编进主程序。
+       模块产物落在 modules\<id>\，运行时由 ProtocolManager 动态加载。
+       ================================================================== -->
+  <ItemGroup>
+    <ProjectReference Include="..\Aether.Protocols.Beautify\Aether.Protocols.Beautify.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\Aether.Protocols.Diagnostics\Aether.Protocols.Diagnostics.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <!-- 开发期：把 modules\ 同步到输出目录，F5 调试时能直接看到全部协议 -->
+  <ItemGroup>
+    <None Include="..\..\modules\**\*.*">
+      <Link>modules\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </None>
   </ItemGroup>
 
   <!-- ==================================================================

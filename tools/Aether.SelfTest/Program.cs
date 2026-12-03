@@ -291,6 +291,40 @@ namespace Aether.SelfTest
                 Report("Probe", bstate != null, bstate == null ? "探测返回 null"
                        : $"{bstate.State} — {bstate.Summary}");
                 if (bstate != null) btyPass++; else btyFail++;
+
+                // 5. 真实网络：拉清单 + 下载一张壁纸（教室可能断网，所以不计入成败）
+                RepoCatalogService netRepo = null;
+                try
+                {
+                    netRepo = new RepoCatalogService(ctx.LogSink, ctx.Http, ctx.Icon, new RepoConfig());
+                    using var netCts = new CancellationTokenSource(TimeSpan.FromSeconds(25));
+                    var netCat = await netRepo.LoadCatalogAsync(
+                        RepoCatalogService.KindWallpaper, true, netCts.Token);
+                    var netOk = netCat != null && netCat.Items.Count > 0 && !netCat.IsStale;
+                    Console.WriteLine(netOk
+                        ? $"  ✔ {"Network",-10} 拉到 {netCat.Items.Count} 项壁纸"
+                        : $"  · {"Network",-10} 不可用：{netCat?.StaleReason}");
+
+                    if (netOk)
+                    {
+                        using var dlCts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                        var sw3 = System.Diagnostics.Stopwatch.StartNew();
+                        var local = await netRepo.EnsureAssetAsync(
+                            RepoCatalogService.KindWallpaper, netCat.Items[0], null, dlCts.Token);
+                        sw3.Stop();
+
+                        var dlOk = local != null && File.Exists(local);
+                        Console.WriteLine(dlOk
+                            ? $"  ✔ {"Download",-10} {Path.GetFileName(local)} " +
+                              $"{new FileInfo(local).Length / 1024} KB，{sw3.ElapsedMilliseconds} ms"
+                            : $"  ✘ {"Download",-10} 下载失败");
+                        if (dlOk) btyPass++; else btyFail++;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"  · {"Network",-10} 跳过：{ex.Message}");
+                }
             }
             catch (Exception ex)
             {

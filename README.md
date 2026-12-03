@@ -86,6 +86,16 @@
 由 [`tools/make-assets.ps1`](tools/make-assets.ps1) 程序化生成，随时可以替换成自己的素材。
 断网时自动降级到本地已下载的素材，不会卡住。
 
+<p align="center">
+  <img src="docs/m3-beautify.png" width="49%" alt="壁纸页（Windows 11）">
+  <img src="docs/vm-m3-win7.png" width="49%" alt="Win7 SP1 实测">
+</p>
+
+> 左：开发机上的壁纸网格；右：**Win7 SP1 x64 虚拟机实测**，壁纸已应用、协议执行 37 ms。
+
+**实测数据**（Win7 VM）：首次拉取 12 张壁纸 + 8 个图标约 60 秒；
+之后每次重启的幂等重放只需 **37 ms**。
+
 ## 技术栈
 
 | 项 | 值 | 说明 |
