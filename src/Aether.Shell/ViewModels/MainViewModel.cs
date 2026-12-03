@@ -209,6 +209,22 @@ namespace Aether.Shell.ViewModels
         }
 
         public bool HasSelection => _selectedNav != null;
+
+        /// <summary>
+        /// 关窗口时调用：把缓存里的协议视图逐个释放。
+        ///
+        /// 协议视图可能带着后台任务（美化页会串行预取 13 张壁纸）。
+        /// 不释放的话，进程退出时还在下载/写盘，容易留下半截缓存文件。
+        /// 视图实现 IDisposable 才会被通知，没实现的直接跳过。
+        /// </summary>
+        public void DisposeViews()
+        {
+            foreach (var v in _viewCache.Values)
+            {
+                try { (v as IDisposable)?.Dispose(); } catch { }
+            }
+            _viewCache.Clear();
+        }
         public bool HasError => _selectedNav?.IsError == true;
         public string SelectedTitle => _selectedNav?.Name ?? "银狼 · 以太工坊";
         public string SelectedSubtitle => _selectedNav?.Subtitle ?? "选择左侧的一个协议开始";

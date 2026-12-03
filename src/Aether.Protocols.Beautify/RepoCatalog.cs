@@ -250,6 +250,14 @@ namespace Aether.Protocols.Beautify
             var r = await _http.DownloadAsync(url, tmpPath, opts, progress, ct).ConfigureAwait(false);
             if (!r.Ok)
             {
+                // 用户关窗口/切页导致的取消是正常收尾，不当失败记
+                if (ct.IsCancellationRequested || r.Message == "已取消")
+                {
+                    _log.Debug($"资源下载已取消：{item.Id}");
+                    try { if (File.Exists(tmpPath)) File.Delete(tmpPath); } catch { }
+                    return null;
+                }
+
                 _log.Warn($"资源下载失败：{item.Id} -> {r.Message}");
                 return null;
             }

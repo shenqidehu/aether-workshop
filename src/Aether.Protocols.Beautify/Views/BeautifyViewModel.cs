@@ -119,7 +119,7 @@ namespace Aether.Protocols.Beautify.Views
     /// 用户在这里点"应用"，等于立刻跑一次该子项的执行；
     /// 重启后点工具箱的"执行"，协议按配置整体重放。
     /// </summary>
-    public sealed class BeautifyViewModel : ViewModelBase
+    public sealed class BeautifyViewModel : ViewModelBase, IDisposable
     {
         private const int ThumbWidth = 320;
 
@@ -324,6 +324,20 @@ namespace Aether.Protocols.Beautify.Views
 
         /// <summary>视图构造后调用一次。失败不影响主程序。</summary>
         public void Start() => _ = LoadAsync(false);
+
+        /// <summary>
+        /// 宿主关闭窗口时调用：取消后台预取。
+        ///
+        /// 场景：用户点"同步仓库"后网格开始预取 13 张壁纸，每张约 1~2 秒。
+        /// 如果这时直接关窗口，进程会在下载/写盘中途被拆掉。
+        /// 取消 + ThumbService 的原子写，保证下次启动拿到的缓存一定是完整的。
+        /// </summary>
+        public void Dispose()
+        {
+            try { _prefetchCts?.Cancel(); } catch { }
+            try { _prefetchCts?.Dispose(); } catch { }
+            _prefetchCts = null;
+        }
 
         private async Task LoadAsync(bool forceRefresh)
         {

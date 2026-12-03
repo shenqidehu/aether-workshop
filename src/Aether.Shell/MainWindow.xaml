@@ -149,7 +149,7 @@
                     <!-- 底部 -->
                     <StackPanel Grid.Row="2" Margin="22,12,16,18">
                         <Border Style="{StaticResource HLine}" Margin="0,0,0,12" />
-                        <TextBlock Text="构建 v0.4.0 · M4 一键优化"
+                        <TextBlock Text="构建 v0.4.1 · M4 一键优化"
                                    FontSize="11" Foreground="{StaticResource Brush.TextFaint}" />
                     </StackPanel>
                 </Grid>

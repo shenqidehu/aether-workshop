@@ -78,6 +78,9 @@ namespace Aether.Shell
                 _host.SaveAppConfig();
             }
             catch { }
+
+            // 先让协议视图收尾（取消后台预取），再走进程退出
+            try { _vm.DisposeViews(); } catch { }
         }
 
         // ------------------------------------------------------------ 日志抽屉

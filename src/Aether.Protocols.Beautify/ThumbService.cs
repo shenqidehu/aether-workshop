@@ -33,7 +33,7 @@ namespace Aether.Protocols.Beautify
                 var key = BuildKey(sourcePath, fi.Length, fi.LastWriteTimeUtc.Ticks, width);
                 var outPath = Path.Combine(dir, key + ".jpg");
 
-                if (File.Exists(outPath) && new FileInfo(outPath).Length > 0) return outPath;
+                if (IsValidJpeg(outPath)) return outPath;
 
                 using var src = LoadUnlocked(sourcePath);
                 if (src == null) return null;
@@ -54,17 +54,7 @@ namespace Aether.Protocols.Beautify
                                 0, 0, src.Width, src.Height, GraphicsUnit.Pixel);
                 }
 
-                var codec = GetJpegCodec();
-                if (codec != null)
-                {
-                    var ps = new EncoderParameters(1);
-                    ps.Param[0] = new EncoderParameter(Encoder.Quality, 82L);
-                    dst.Save(outPath, codec, ps);
-                }
-                else
-                {
-                    dst.Save(outPath, ImageFormat.Jpeg);
-                }
+                SaveJpegAtomic(dst, outPath, 82L);
 
                 return outPath;
             }
@@ -93,7 +83,7 @@ namespace Aether.Protocols.Beautify
 
                 var name = Path.GetFileNameWithoutExtension(sourcePath) + ".jpg";
                 var outPath = Path.Combine(destDir, name);
-                if (File.Exists(outPath) && new FileInfo(outPath).Length > 0) return outPath;
+                if (IsValidJpeg(outPath)) return outPath;
 
                 using var src = LoadUnlocked(sourcePath);
                 if (src == null)
@@ -111,21 +101,7 @@ namespace Aether.Protocols.Beautify
 
                 try
                 {
-                    // 0 字节残留会让 GDI+ 直接失败，先清掉
-                    try { if (File.Exists(outPath)) File.Delete(outPath); } catch { }
-
-                    var codec = GetJpegCodec();
-                    if (codec != null)
-                    {
-                        var ps = new EncoderParameters(1);
-                        ps.Param[0] = new EncoderParameter(Encoder.Quality, (long)quality);
-                        work.Save(outPath, codec, ps);
-                        ps.Dispose();
-                    }
-                    else
-                    {
-                        work.Save(outPath, ImageFormat.Jpeg);
-                    }
+                    SaveJpegAtomic(work, outPath, quality);
                 }
                 finally
                 {
@@ -169,6 +145,64 @@ namespace Aether.Protocols.Beautify
         }
 
         // ---------------------------------------------------------------- 辅助
+
+        /// <summary>
+        /// 原子写 JPG：先写同目录临时文件，落盘成功后再替换目标。
+        ///
+        /// 为什么必须这样做：教室机器随时可能被直接关机/双击关闭，
+        /// 而后台预取还在写缩略图。直接 Save(outPath) 会留下半截文件，
+        /// 下次启动 "已存在且非空" 判定为已缓存，破图就永久修不回来了。
+        /// File.Move(overwrite) 在同卷上是原子的，半截文件只会留在 .tmp 上。
+        /// </summary>
+        private static void SaveJpegAtomic(Bitmap bmp, string outPath, long quality)
+        {
+            var dir = Path.GetDirectoryName(outPath);
+            if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+            var tmp = outPath + "." + Guid.NewGuid().ToString("N").Substring(0, 8) + ".tmp";
+            try
+            {
+                var codec = GetJpegCodec();
+                if (codec != null)
+                {
+                    using var ps = new EncoderParameters(1);
+                    ps.Param[0] = new EncoderParameter(Encoder.Quality, quality);
+                    bmp.Save(tmp, codec, ps);
+                }
+                else
+                {
+                    bmp.Save(tmp, ImageFormat.Jpeg);
+                }
+
+                File.Move(tmp, outPath, true);
+            }
+            finally
+            {
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+            }
+        }
+
+        /// <summary>
+        /// 判断磁盘上的 JPG 是否完整：头部 SOI(FF D8) + 尾部 EOI(FF D9)。
+        /// 只读 2+2 字节，用来识别上次崩溃留下的半截文件。
+        /// </summary>
+        public static bool IsValidJpeg(string path)
+        {
+            try
+            {
+                if (!File.Exists(path)) return false;
+                using var fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+                if (fs.Length < 4) return false;
+
+                int b0 = fs.ReadByte(), b1 = fs.ReadByte();
+                if (b0 != 0xFF || b1 != 0xD8) return false;
+
+                fs.Seek(-2, SeekOrigin.End);
+                int e0 = fs.ReadByte(), e1 = fs.ReadByte();
+                return e0 == 0xFF && e1 == 0xD9;
+            }
+            catch { return false; }
+        }
 
         private static string BuildKey(string path, long size, long ticks, int width)
         {
