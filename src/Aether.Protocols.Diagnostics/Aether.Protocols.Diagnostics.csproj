@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Aether.Core\Aether.Core.csproj" Private="false" />
+    <ProjectReference Include="..\Aether.Capabilities\Aether.Capabilities.csproj" Private="false" />
     <ProjectReference Include="..\Aether.Foundation\Aether.Foundation.csproj" Private="false" />
   </ItemGroup>
 

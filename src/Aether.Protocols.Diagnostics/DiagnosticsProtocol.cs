@@ -4,15 +4,16 @@ using System.IO;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Aether.Capabilities.Registry;
 using Aether.Core.Protocols;
 using Aether.Foundation;
 
 namespace Aether.Protocols.Diagnostics
 {
     /// <summary>
-    /// 诊断中心 —— M1 骨架版。
-    /// 真正的 22 项体检、崩溃捕获、诊断包在 M5 补齐。
-    /// 当前实现用于验证：模块发现 → dll 加载 → 计划 → 执行 → 探测 全链路。
+    /// 诊断中心 —— M2 阶段。
+    /// 除了环境快照和 HTML 报告，新增「能力自检」：真实调用六个能力模块，
+    /// 把结果写进 capabilities.json，用来验证 M2 交付物确实可用。
     /// </summary>
     public sealed class DiagnosticsProtocol : ProtocolBase
     {
@@ -39,6 +40,7 @@ namespace Aether.Protocols.Diagnostics
         private static string OutDir => Path.Combine(AppPaths.Data, "diagnostics");
         private static string EnvFile => Path.Combine(OutDir, "env.json");
         private static string StartupFile => Path.Combine(OutDir, "startup.json");
+        private static string CapFile => Path.Combine(OutDir, "capabilities.json");
         private static string ReportFile => Path.Combine(OutDir, "report.html");
 
         // ------------------------------------------------------------ 体检
@@ -49,7 +51,7 @@ namespace Aether.Protocols.Diagnostics
             if (free >= 0 && free < 20)
             {
                 return Task.FromResult(ValidateResult.Reject(
-                    $"工具箱所在盘只剩 {free} MB，至少需要 20 MB 才能生成诊断报告"));
+                    $"工具箱所在盘只剩 {free} MB，至少需要 20 MB"));
             }
             return Task.FromResult(ValidateResult.Pass());
         }
@@ -81,10 +83,16 @@ namespace Aether.Protocols.Diagnostics
                 },
                 new PlannedAction
                 {
+                    Id = "capabilities",
+                    Type = "diag.capabilities",
+                    Description = "能力层自检（注册表/快捷方式/图标/壁纸/进程/网络）",
+                    Optional = true
+                },
+                new PlannedAction
+                {
                     Id = "build-report",
                     Type = "diag.buildReport",
-                    Description = "生成 HTML 诊断报告",
-                    IsRisky = false
+                    Description = "生成 HTML 诊断报告"
                 }
             };
 
@@ -101,18 +109,11 @@ namespace Aether.Protocols.Diagnostics
             {
                 switch (action.Type)
                 {
-                    case "diag.ensureDir":
-                        return Task.FromResult(EnsureDir(ctx, action));
-
-                    case "diag.collectEnv":
-                        return Task.FromResult(CollectEnv(ctx));
-
-                    case "diag.collectStartup":
-                        return Task.FromResult(CollectStartup(ctx));
-
-                    case "diag.buildReport":
-                        return Task.FromResult(BuildReport(ctx));
-
+                    case "diag.ensureDir":        return Task.FromResult(EnsureDir(ctx, action));
+                    case "diag.collectEnv":       return Task.FromResult(CollectEnv(ctx));
+                    case "diag.collectStartup":   return Task.FromResult(CollectStartup(ctx));
+                    case "diag.capabilities":     return Task.FromResult(CheckCapabilities(ctx));
+                    case "diag.buildReport":      return Task.FromResult(BuildReport(ctx));
                     default:
                         return Task.FromResult(ActionResult.Fail("未知动作类型：" + action.Type));
                 }
@@ -134,8 +135,8 @@ namespace Aether.Protocols.Diagnostics
         private static ActionResult CollectEnv(IContext ctx)
         {
             Directory.CreateDirectory(OutDir);
-
             var r = ctx.Render;
+
             var env = new
             {
                 collectedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
@@ -171,8 +172,8 @@ namespace Aether.Protocols.Diagnostics
         private static ActionResult CollectStartup(IContext ctx)
         {
             Directory.CreateDirectory(OutDir);
-
             var points = new List<object>();
+
             try
             {
                 if (File.Exists(AppPaths.StartupLog))
@@ -187,24 +188,166 @@ namespace Aether.Protocols.Diagnostics
             }
             catch { }
 
-            var data = new
+            Json.SaveFile(StartupFile, new
             {
                 collectedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 startupLogPath = AppPaths.StartupLog,
                 count = points.Count,
                 points
-            };
+            });
 
-            Json.SaveFile(StartupFile, data);
             return ActionResult.Success($"采集到 {points.Count} 条启动记录");
         }
+
+        // ------------------------------------------------------------ 能力自检
+
+        private static ActionResult CheckCapabilities(IContext ctx)
+        {
+            Directory.CreateDirectory(OutDir);
+            var checks = new List<CapCheck>();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+
+            // ---- 1. 注册表：写 → 读 → 删 ----
+            try
+            {
+                var key = @"Software\AetherWorkshop\SelfTest";
+                var val = "ok-" + DateTime.Now.Ticks;
+                var wrote = ctx.Registry.SetString(Hive.HKCU, key, "Probe", val);
+                var read = ctx.Registry.GetString(Hive.HKCU, key, "Probe");
+                ctx.Registry.DeleteKey(Hive.HKCU, key);
+                var gone = !ctx.Registry.KeyExists(Hive.HKCU, key);
+                checks.Add(CapCheck.Of("Registry", wrote && read == val && gone,
+                    $"写={wrote} 读={(read == val)} 删={gone}"));
+            }
+            catch (Exception ex) { checks.Add(CapCheck.Fail("Registry", ex.Message)); }
+
+            // ---- 2. 快捷方式：枚举桌面 ----
+            try
+            {
+                var links = ctx.Shell.EnumerateDesktopLinks();
+                int okCount = 0, errCount = 0;
+                foreach (var l in links) { if (l.LoadError) errCount++; else okCount++; }
+                var sample = links.Count > 0 ? links[0].FileName + " -> " + links[0].TargetPath : "(无)";
+                checks.Add(CapCheck.Of("Shell", links.Count >= 0,
+                    $"桌面 .lnk {links.Count} 个（可读 {okCount} / 失败 {errCount}） 例：{sample}"));
+            }
+            catch (Exception ex) { checks.Add(CapCheck.Fail("Shell", ex.Message)); }
+
+            // ---- 3. 图标：生成测试 PNG → 转 ICO → 读回尺寸 ----
+            try
+            {
+                var testPng = Path.Combine(OutDir, "_selftest.png");
+                var testIco = Path.Combine(OutDir, "_selftest.ico");
+                MakeTestPng(testPng, 256);
+
+                var ico = ctx.Icon.ConvertToIco(testPng, testIco);
+                var sizes = string.IsNullOrEmpty(ico)
+                    ? new List<int>()
+                    : Aether.Capabilities.Icon.IconService.ReadIcoSizes(ico);
+
+                var okIcon = sizes.Count >= 5 && sizes.Contains(16) && sizes.Contains(256);
+                checks.Add(CapCheck.Of("Icon", okIcon,
+                    okIcon ? $"生成 {sizes.Count} 帧：{string.Join("/", sizes)}"
+                           : $"失败，帧数 {sizes.Count}"));
+
+                try { File.Delete(testPng); } catch { }
+            }
+            catch (Exception ex) { checks.Add(CapCheck.Fail("Icon", ex.Message)); }
+
+            // ---- 4. 壁纸：读当前 ----
+            try
+            {
+                var cur = ctx.Wallpaper.Current;
+                checks.Add(CapCheck.Of("Wallpaper", true,
+                    string.IsNullOrEmpty(cur) ? "当前未设置壁纸" : "当前：" + AppPaths.Relativize(cur)));
+            }
+            catch (Exception ex) { checks.Add(CapCheck.Fail("Wallpaper", ex.Message)); }
+
+            // ---- 5. 进程：枚举自身 ----
+            try
+            {
+                var self = System.Diagnostics.Process.GetCurrentProcess().ProcessName;
+                var found = ctx.Processes.Find(self + ".exe");
+                checks.Add(CapCheck.Of("Process", found.Count > 0,
+                    $"枚举到自身 {found.Count} 个（{self}.exe）"));
+            }
+            catch (Exception ex) { checks.Add(CapCheck.Fail("Process", ex.Message)); }
+
+            // ---- 6. 校验：对自身 exe 算 SHA256 ----
+            try
+            {
+                var exe = System.Reflection.Assembly.GetEntryAssembly()?.Location;
+                var hash = string.IsNullOrEmpty(exe) ? null : Aether.Capabilities.Crypto.CryptoService.Sha256File(exe);
+                checks.Add(CapCheck.Of("Crypto", !string.IsNullOrEmpty(hash),
+                    string.IsNullOrEmpty(hash) ? "计算失败"
+                        : "SHA256 " + hash.Substring(0, 16) + "… (" + Path.GetFileName(exe) + ")"));
+            }
+            catch (Exception ex) { checks.Add(CapCheck.Fail("Crypto", ex.Message)); }
+
+            // ---- 7. 镜像解析（不联网，只验证 URL 变换） ----
+            try
+            {
+                var testUrl = "https://raw.githubusercontent.com/shenqidehu/aether-workshop/main/README.md";
+                var candidates = ctx.Http.Mirror.ResolveCandidates(testUrl, "auto");
+                var jsd = ctx.Http.Mirror.ToJsDelivr(testUrl);
+                checks.Add(CapCheck.Of("Mirror", candidates.Count >= 4,
+                    $"{candidates.Count} 个候选源；jsDelivr → {(jsd ?? "(不适用)")}"));
+            }
+            catch (Exception ex) { checks.Add(CapCheck.Fail("Mirror", ex.Message)); }
+
+            sw.Stop();
+
+            var pass = 0;
+            foreach (var c in checks) if (c.Ok) pass++;
+
+            Json.SaveFile(CapFile, new
+            {
+                checkedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                elapsedMs = sw.ElapsedMilliseconds,
+                passed = pass,
+                total = checks.Count,
+                checks
+            });
+
+            return ActionResult.Success($"能力自检 {pass}/{checks.Count} 通过（{sw.ElapsedMilliseconds} ms）");
+        }
+
+        private static void MakeTestPng(string path, int size)
+        {
+            using var bmp = new System.Drawing.Bitmap(size, size);
+            using var g = System.Drawing.Graphics.FromImage(bmp);
+            g.Clear(System.Drawing.Color.Transparent);
+
+            using (var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(255, 168, 85, 247)))
+                g.FillEllipse(b, 4, 4, size - 8, size - 8);
+
+            using (var b = new System.Drawing.SolidBrush(System.Drawing.Color.FromArgb(255, 34, 211, 238)))
+                g.FillRectangle(b, size / 2 - 8, size / 2 - 8, 16, 16);
+
+            bmp.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+        }
+
+        private sealed class CapCheck
+        {
+            public string Name { get; set; }
+            public bool Ok { get; set; }
+            public string Detail { get; set; }
+
+            public static CapCheck Of(string name, bool ok, string detail)
+                => new CapCheck { Name = name, Ok = ok, Detail = detail };
+
+            public static CapCheck Fail(string name, string msg)
+                => new CapCheck { Name = name, Ok = false, Detail = msg };
+        }
+
+        // ------------------------------------------------------------ 报告
 
         private static ActionResult BuildReport(IContext ctx)
         {
             Directory.CreateDirectory(OutDir);
 
-            var env = Json.LoadFile<Dictionary<string, object>>(EnvFile);
             var r = ctx.Render;
+            var caps = Json.LoadFile<Dictionary<string, object>>(CapFile);
 
             var sb = new StringBuilder();
             sb.AppendLine("<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">");
@@ -228,11 +371,9 @@ namespace Aether.Protocols.Diagnostics
             sb.AppendLine("<div class=\"card\"><h2>运行环境</h2><table>");
             Row(sb, "操作系统", Env.OSVersionString);
             Row(sb, "Win7 SP1", Env.IsWindows7Sp1 ? "是" : "否");
-            Row(sb, "64 位系统", Env.Is64BitOS ? "是" : "否");
-            Row(sb, "64 位进程", Env.Is64BitProcess ? "是" : "否");
+            Row(sb, "64 位系统 / 进程", (Env.Is64BitOS ? "是" : "否") + " / " + (Env.Is64BitProcess ? "是" : "否"));
             Row(sb, "CLR", Env.CLRVersion);
             Row(sb, "框架", Env.FrameworkDescription);
-            Row(sb, "进程架构", Env.ProcessArchitecture);
             Row(sb, "运行时目录", Env.RuntimeDirectory);
             sb.AppendLine("</table></div>");
 
@@ -240,7 +381,6 @@ namespace Aether.Protocols.Diagnostics
             Row(sb, "管理员", ctx.IsElevated ? "是" : "否", ctx.IsElevated ? "ok" : "warn");
             Row(sb, "工具箱目录", AppPaths.Root);
             Row(sb, "可用空间", Env.FreeSpaceMB(AppPaths.Root) + " MB");
-            Row(sb, "路径含中文/空格", Env.HasNonAsciiOrSpace(AppPaths.Root) ? "是" : "否");
             sb.AppendLine("</table></div>");
 
             sb.AppendLine("<div class=\"card\"><h2>渲染</h2><table>");
@@ -252,13 +392,18 @@ namespace Aether.Protocols.Diagnostics
                 Row(sb, "最大纹理", r.MaxTextureSize.ToString());
                 Row(sb, "UI 档位", r.QualityTier.ToString(), r.QualityTier == 'A' ? "ok" : "warn");
             }
-            else
-            {
-                Row(sb, "渲染信息", "不可用", "err");
-            }
+            else Row(sb, "渲染信息", "不可用", "err");
             sb.AppendLine("</table></div>");
 
-            sb.AppendLine("<div class=\"foot\">本报告由诊断中心协议自动生成 · 数据源 data\\diagnostics\\</div>");
+            if (caps != null)
+            {
+                sb.AppendLine("<div class=\"card\"><h2>能力层自检</h2><table>");
+                Row(sb, "通过", Convert.ToString(caps.TryGetValue("passed", out var p) ? p : "?") + " / " +
+                              Convert.ToString(caps.TryGetValue("total", out var t) ? t : "?"));
+                sb.AppendLine("</table></div>");
+            }
+
+            sb.AppendLine("<div class=\"foot\">数据源 data\\diagnostics\\ · 由诊断中心协议生成</div>");
             sb.AppendLine("</body></html>");
 
             File.WriteAllText(ReportFile, sb.ToString(), new UTF8Encoding(false));
@@ -282,19 +427,16 @@ namespace Aether.Protocols.Diagnostics
         public override Task<ProtocolStateResult> ProbeAsync(IContext ctx, CancellationToken ct)
         {
             var res = ProtocolStateResult.Of(ProtocolState.NotApplied, "尚未生成诊断报告");
-
             try
             {
                 if (File.Exists(ReportFile))
                 {
                     var age = DateTime.Now - File.GetLastWriteTime(ReportFile);
-                    var state = age.TotalHours < 24 ? ProtocolState.Applied : ProtocolState.Partial;
-                    res.State = state;
+                    res.State = age.TotalHours < 24 ? ProtocolState.Applied : ProtocolState.Partial;
                     res.Summary = $"上次报告：{File.GetLastWriteTime(ReportFile):MM-dd HH:mm}";
                 }
             }
             catch { }
-
             return Task.FromResult(res);
         }
     }

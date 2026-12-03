@@ -2,6 +2,13 @@
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Aether.Capabilities.Archive;
+using Aether.Capabilities.Http;
+using Aether.Capabilities.Icon;
+using Aether.Capabilities.Process;
+using Aether.Capabilities.Registry;
+using Aether.Capabilities.Shell;
+using Aether.Capabilities.Wallpaper;
 using Aether.Core.Config;
 using Aether.Core.Logging;
 using Aether.Foundation;
@@ -19,6 +26,15 @@ namespace Aether.Core.Protocols
 
         /// <summary>渲染信息由 Shell 层注入，Core 不引用 WPF。</summary>
         IRenderInfo Render { get; }
+
+        // ---- 能力层（M2） ----
+
+        RegistryService Registry { get; }
+        ShellService Shell { get; }
+        IconService Icon { get; }
+        WallpaperService Wallpaper { get; }
+        ProcessService Processes { get; }
+        HttpService Http { get; }
     }
 
     /// <summary>渲染能力抽象。Shell 层实现，Core 只读。</summary>
@@ -67,21 +83,12 @@ namespace Aether.Core.Protocols
     {
         ProtocolManifest Manifest { get; }
 
-        /// <summary>环境体检：管理员、路径、依赖软件是否就位。</summary>
         Task<ValidateResult> ValidateAsync(IContext ctx, CancellationToken ct);
-
-        /// <summary>生成计划。Dry-Run 和执行共用这一份。</summary>
         Task<IReadOnlyList<PlannedAction>> PlanAsync(IContext ctx, CancellationToken ct);
-
-        /// <summary>执行单步。引擎负责循环、日志、耗时统计。</summary>
         Task<ActionResult> ExecuteAsync(PlannedAction action, IContext ctx,
                                         IProgress<StepProgress> progress,
                                         CancellationToken ct);
-
-        /// <summary>探测当前系统上这个协议是否已生效。</summary>
         Task<ProtocolStateResult> ProbeAsync(IContext ctx, CancellationToken ct);
-
-        /// <summary>回滚。不支持时返回 Ok=false + "not supported"。</summary>
         Task<RollbackResult> RollbackAsync(IContext ctx, CancellationToken ct);
     }
 
