@@ -1,0 +1,36 @@
+# ---- .NET ----
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+publish/
+
+# ---- 运行时数据（不提交）----
+data/
+src/*/bin/Debug/**/data/
+src/*/bin/Release/**/data/
+
+# ---- 构建产物 ----
+poc/out/
+*.zip
+*.7z
+
+# ---- 临时 ----
+*.log
+*.tmp
+Thumbs.db
+desktop.ini
+
+# ---- 大文件（资源仓库单独管理）----
+resources/wallpapers/*.jpg
+resources/wallpapers/*.png
+!resources/wallpapers/.gitkeep
+resources/icons/*.png
+!resources/icons/.gitkeep
+
+# 实测证据保留
+!docs/*.log
+!docs/win7-*.txt

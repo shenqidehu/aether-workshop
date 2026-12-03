@@ -1,0 +1,286 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Threading;
+using Aether.Core.Logging;
+using Aether.Core.Protocols;
+using Aether.Foundation;
+
+namespace Aether.Shell.ViewModels
+{
+    /// <summary>左侧导航的一项，对应一个协议。</summary>
+    public sealed class NavItemViewModel : ViewModelBase
+    {
+        public ProtocolManifest Manifest { get; }
+        public string Id => Manifest?.Id ?? "?";
+        public string Name => string.IsNullOrEmpty(Manifest?.Name) ? Id : Manifest.Name;
+        public string Subtitle => Manifest?.Subtitle ?? string.Empty;
+        public bool IsError => Manifest?.LoadError == true;
+        public string ErrorText => Manifest?.LoadErrorText ?? string.Empty;
+
+        private char _glyph = '◇';
+        public char Glyph { get => _glyph; set => SetProperty(ref _glyph, value); }
+
+        private ProtocolState _state = ProtocolState.Unknown;
+        public ProtocolState State
+        {
+            get => _state;
+            set
+            {
+                if (SetProperty(ref _state, value)) OnPropertyChanged(nameof(StateText));
+            }
+        }
+
+        public string StateText => State switch
+        {
+            ProtocolState.Applied => "已应用",
+            ProtocolState.Partial => "部分应用",
+            ProtocolState.NotApplied => "未应用",
+            _ => "未检测"
+        };
+
+        public string StateGlyph => State switch
+        {
+            ProtocolState.Applied => "●",
+            ProtocolState.Partial => "◐",
+            ProtocolState.NotApplied => "○",
+            _ => "·"
+        };
+
+        public NavItemViewModel(ProtocolManifest m)
+        {
+            Manifest = m;
+        }
+    }
+
+    public sealed class MainViewModel : ViewModelBase
+    {
+        private readonly AppHost _host;
+        private readonly Dispatcher _ui;
+
+        public ObservableCollection<NavItemViewModel> NavItems { get; }
+            = new ObservableCollection<NavItemViewModel>();
+
+        public ObservableCollection<LogEntry> Logs { get; }
+            = new ObservableCollection<LogEntry>();
+
+        public ObservableCollection<string> NavFooter { get; }
+            = new ObservableCollection<string>();
+
+        public MainViewModel(AppHost host)
+        {
+            _host = host ?? throw new ArgumentNullException(nameof(host));
+            _ui = Dispatcher.CurrentDispatcher;
+
+            BuildNav();
+            BuildEnvLines();
+            HookLog();
+
+            RunCommand = new RelayCommand(_ => _ = RunAsync(false), _ => !IsBusy && SelectedNav != null);
+            DryRunCommand = new RelayCommand(_ => _ = RunAsync(true), _ => !IsBusy && SelectedNav != null);
+            ClearLogCommand = new RelayCommand(_ => { Logs.Clear(); });
+            OpenDataCommand = new RelayCommand(_ => ShellOpen(AppPaths.Data));
+            OpenLogsCommand = new RelayCommand(_ => ShellOpen(AppPaths.Logs));
+
+            if (NavItems.Count > 0) SelectedNav = NavItems[0];
+        }
+
+        // ---------------------------------------------------------------- 导航
+
+        private void BuildNav()
+        {
+            var glyphs = new Dictionary<string, char>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["desktop-beautify"]    = '◈',
+                ["oneclick-optimize"]   = '⚡',
+                ["downloader"]          = '⤓',
+                ["diagnostics"]         = '✦',
+            };
+
+            foreach (var m in _host.Protocols.Manifests)
+            {
+                var item = new NavItemViewModel(m);
+                if (glyphs.TryGetValue(m.Id ?? string.Empty, out var g)) item.Glyph = g;
+                NavItems.Add(item);
+            }
+
+            NavFooter.Add("设置");
+            NavFooter.Add("关于");
+        }
+
+        private void BuildEnvLines()
+        {
+            var r = _host.Render;
+            EnvLine1 = $"管理员 {(Elevation.IsAdmin ? "✓" : "✗")}   " +
+                       $".NET {Env.CLRVersion}   " +
+                       $"渲染档位 {r.QualityTier}（{r.TierDescription}）";
+
+            EnvLine2 = $"{Env.OSVersionString}   " +
+                       $"{(Env.Is64BitOS ? "x64" : "x86")}   " +
+                       $"{Env.FrameworkDescription}";
+        }
+
+        public string EnvLine1 { get; private set; } = string.Empty;
+        public string EnvLine2 { get; private set; } = string.Empty;
+
+        private NavItemViewModel _selectedNav;
+        public NavItemViewModel SelectedNav
+        {
+            get => _selectedNav;
+            set
+            {
+                if (SetProperty(ref _selectedNav, value))
+                {
+                    OnPropertyChanged(nameof(HasSelection));
+                    OnPropertyChanged(nameof(SelectedTitle));
+                    OnPropertyChanged(nameof(SelectedSubtitle));
+                    OnPropertyChanged(nameof(SelectedId));
+                    OnPropertyChanged(nameof(SelectedErrorText));
+                    OnPropertyChanged(nameof(HasError));
+                    OnPropertyChanged(nameof(CanRun));
+                    RefreshStateAsync();
+                }
+            }
+        }
+
+        public bool HasSelection => _selectedNav != null;
+        public bool HasError => _selectedNav?.IsError == true;
+        public string SelectedTitle => _selectedNav?.Name ?? "银狼 · 以太工坊";
+        public string SelectedSubtitle => _selectedNav?.Subtitle ?? "选择左侧的一个协议开始";
+        public string SelectedId => _selectedNav?.Id ?? string.Empty;
+        public string SelectedErrorText => _selectedNav?.ErrorText ?? string.Empty;
+        public bool CanRun => !IsBusy && _selectedNav != null && !_selectedNav.IsError;
+
+        // ---------------------------------------------------------------- 日志
+
+        private const int MaxUiLogs = 800;
+        private int _pendingLogs;
+
+        private void HookLog()
+        {
+            // 先放已有日志
+            foreach (var e in _host.Log.Snapshot()) AppendLog(e);
+
+            _host.Log.EntryAdded += e =>
+            {
+                _ui.BeginInvoke(new Action(() => AppendLog(e)), DispatcherPriority.Background);
+            };
+        }
+
+        private void AppendLog(LogEntry e)
+        {
+            Logs.Add(e);
+            if (Logs.Count > MaxUiLogs) Logs.RemoveAt(0);
+            _pendingLogs++;
+        }
+
+        // ---------------------------------------------------------------- 状态
+
+        private bool _isBusy;
+        public bool IsBusy
+        {
+            get => _isBusy;
+            private set
+            {
+                if (SetProperty(ref _isBusy, value))
+                {
+                    OnPropertyChanged(nameof(CanRun));
+                    OnPropertyChanged(nameof(BusyText));
+                }
+            }
+        }
+
+        public string BusyText => IsBusy ? "执行中…" : string.Empty;
+
+        private string _statusText = "就绪";
+        public string StatusText
+        {
+            get => _statusText;
+            set => SetProperty(ref _statusText, value);
+        }
+
+        private async void RefreshStateAsync()
+        {
+            var sel = _selectedNav;
+            if (sel == null || sel.IsError) return;
+
+            var proto = _host.Protocols.Get(sel.Id);
+            if (proto == null) return;
+
+            try
+            {
+                var st = await proto.ProbeAsync(_host.Context, CancellationToken.None).ConfigureAwait(true);
+                if (st != null) sel.State = st.State;
+            }
+            catch (Exception ex)
+            {
+                _host.Log.Warn("状态探测失败：" + ex.Message, sel.Id, "probe");
+            }
+        }
+
+        // ---------------------------------------------------------------- 命令
+
+        public ICommand RunCommand { get; }
+        public ICommand DryRunCommand { get; }
+        public ICommand ClearLogCommand { get; }
+        public ICommand OpenDataCommand { get; }
+        public ICommand OpenLogsCommand { get; }
+
+        private async Task RunAsync(bool dryRun)
+        {
+            var sel = _selectedNav;
+            if (sel == null || IsBusy) return;
+
+            var proto = _host.Protocols.Get(sel.Id);
+            if (proto == null)
+            {
+                StatusText = "该协议未加载：" + sel.ErrorText;
+                return;
+            }
+
+            IsBusy = true;
+            StatusText = dryRun ? "预演中…" : "执行中…";
+
+            try
+            {
+                var progress = new Progress<StepProgress>(s =>
+                {
+                    StatusText = $"[{s.Index}/{s.Total}] {s.Description}";
+                });
+
+                var report = await _host.Engine.RunAsync(
+                    proto, _host.Context, dryRun, progress, CancellationToken.None);
+
+                StatusText = report.SummaryText;
+                RefreshStateAsync();
+            }
+            catch (Exception ex)
+            {
+                StatusText = "执行异常：" + ex.Message;
+                _host.Log.Error("执行异常", sel.Id, null, ex);
+            }
+            finally
+            {
+                IsBusy = false;
+            }
+        }
+
+        private static void ShellOpen(string path)
+        {
+            try
+            {
+                if (!System.IO.Directory.Exists(path)) return;
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = path,
+                    UseShellExecute = true
+                });
+            }
+            catch { }
+        }
+    }
+}

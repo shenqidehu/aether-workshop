@@ -1,0 +1,206 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Threading;
+using System.Threading.Tasks;
+using Aether.Core.Logging;
+using Aether.Core.Protocols;
+using Aether.Foundation;
+
+namespace Aether.Core.Execution
+{
+    /// <summary>单步执行记录。</summary>
+    public sealed class ActionRecord
+    {
+        public int Index { get; set; }
+        public PlannedAction Action { get; set; }
+        public ActionResult Result { get; set; }
+        public override string ToString() => $"{Index}. {Action?.Description} -> {Result}";
+    }
+
+    /// <summary>一次完整执行的报告。</summary>
+    public sealed class ExecutionReport
+    {
+        public string ProtocolId { get; set; } = string.Empty;
+        public string SessionId { get; set; } = string.Empty;
+        public bool DryRun { get; set; }
+        public long ElapsedMs { get; set; }
+        public List<ActionRecord> Records { get; } = new List<ActionRecord>();
+
+        public int Total => Records.Count;
+        public int OkCount { get { int n = 0; foreach (var r in Records) if (r.Result != null && r.Result.Ok) n++; return n; } }
+        public int SkipCount { get { int n = 0; foreach (var r in Records) if (r.Result != null && r.Result.Skipped) n++; return n; } }
+        public int FailCount { get { int n = 0; foreach (var r in Records) if (r.Result != null && r.Result.Failed) n++; return n; } }
+        public bool AllOk => FailCount == 0;
+
+        public string SummaryText =>
+            DryRun
+                ? $"预演：{Total} 步"
+                : $"成功 {OkCount} · 跳过 {SkipCount} · 失败 {FailCount} · {ElapsedMs} ms";
+    }
+
+    /// <summary>
+    /// 执行流水线：Plan → (Dry-Run) → Execute → 汇总。
+    /// 引擎负责循环、日志、耗时、取消；协议只管单步怎么做。
+    /// </summary>
+    public sealed class ExecutionEngine
+    {
+        private readonly LogService _log;
+
+        public ExecutionEngine(LogService log)
+        {
+            _log = log;
+        }
+
+        public async Task<ExecutionReport> RunAsync(
+            IProtocol protocol,
+            IContext ctx,
+            bool dryRun,
+            IProgress<StepProgress> progress,
+            CancellationToken ct)
+        {
+            var report = new ExecutionReport
+            {
+                ProtocolId = protocol?.Manifest?.Id ?? "?",
+                SessionId = ctx?.SessionId ?? string.Empty,
+                DryRun = dryRun
+            };
+
+            if (protocol == null)
+            {
+                _log.Error("执行失败：协议为 null");
+                return report;
+            }
+
+            var sw = Stopwatch.StartNew();
+            var pid = protocol.Manifest.Id;
+
+            // ---- 1. 体检 ----
+            ValidateResult v;
+            try
+            {
+                v = await protocol.ValidateAsync(ctx, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _log.Error("环境体检异常", pid, "validate", ex);
+                v = ValidateResult.Reject("环境体检异常：" + ex.Message);
+            }
+
+            if (v != null && !v.Ok)
+            {
+                _log.Warn($"环境体检未通过：{v.Message}", pid, "validate");
+                foreach (var p in v.Problems) _log.Warn("  · " + p, pid, "validate");
+                report.ElapsedMs = sw.ElapsedMilliseconds;
+                return report;
+            }
+
+            // ---- 2. 计划 ----
+            IReadOnlyList<PlannedAction> plan;
+            try
+            {
+                plan = await protocol.PlanAsync(ctx, ct).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                _log.Error("生成计划失败", pid, "plan", ex);
+                report.ElapsedMs = sw.ElapsedMilliseconds;
+                return report;
+            }
+
+            if (plan == null || plan.Count == 0)
+            {
+                _log.Info("没有需要执行的动作（可能已经全部应用）", pid, "plan");
+                report.ElapsedMs = sw.ElapsedMilliseconds;
+                return report;
+            }
+
+            _log.Info($"计划 {plan.Count} 步{(dryRun ? "（预演模式，不会改动系统）" : "")}", pid, "plan");
+
+            // ---- 3. 执行 ----
+            _log.BeginSession(pid);
+
+            for (int i = 0; i < plan.Count; i++)
+            {
+                if (ct.IsCancellationRequested)
+                {
+                    _log.Warn("用户取消", pid, "execute");
+                    break;
+                }
+
+                var action = plan[i];
+                var step = new StepProgress
+                {
+                    Index = i + 1,
+                    Total = plan.Count,
+                    ActionId = action.Type,
+                    Description = action.Description
+                };
+                try { progress?.Report(step); } catch { }
+
+                var rec = new ActionRecord { Index = i + 1, Action = action };
+
+                if (dryRun)
+                {
+                    _log.Info($"[预演] {action.Type} — {action.Description}", pid, action.Type, i + 1);
+                    rec.Result = ActionResult.Success("dry-run");
+                    report.Records.Add(rec);
+                    continue;
+                }
+
+                var stepSw = Stopwatch.StartNew();
+                ActionResult ar;
+                try
+                {
+                    ar = await protocol.ExecuteAsync(action, ctx, progress, ct).ConfigureAwait(false);
+                    if (ar == null) ar = ActionResult.Success();
+                }
+                catch (OperationCanceledException)
+                {
+                    ar = ActionResult.Cancel();
+                }
+                catch (Exception ex)
+                {
+                    ar = ActionResult.Fail(ex.Message, ex);
+                }
+                stepSw.Stop();
+                ar.ElapsedMs = stepSw.ElapsedMilliseconds;
+
+                rec.Result = ar;
+                report.Records.Add(rec);
+
+                switch (ar.Status)
+                {
+                    case ResultStatus.Ok:
+                        _log.Info($"{action.Description} — {ar.Message}", pid, action.Type, i + 1, ar.ElapsedMs);
+                        break;
+                    case ResultStatus.Skipped:
+                        _log.Info($"{action.Description} — 跳过：{ar.Message}", pid, action.Type, i + 1, ar.ElapsedMs);
+                        break;
+                    case ResultStatus.Cancelled:
+                        _log.Warn($"{action.Description} — 已取消", pid, action.Type, i + 1, ar.ElapsedMs);
+                        break;
+                    default:
+                        _log.Write(LogLevel.Error,
+                            $"{action.Description} — 失败：{ar.Message}",
+                            pid, action.Type, i + 1, ar.ElapsedMs,
+                            ar.Error?.ToString());
+                        if (!action.Optional)
+                        {
+                            _log.Error("该步不可跳过，中止后续执行", pid, action.Type);
+                            _log.EndSession(pid);
+                            report.ElapsedMs = sw.ElapsedMilliseconds;
+                            return report;
+                        }
+                        break;
+                }
+            }
+
+            _log.EndSession(pid);
+            sw.Stop();
+            report.ElapsedMs = sw.ElapsedMilliseconds;
+            _log.Info($"执行结束：{report.SummaryText}", pid, "done", 0, report.ElapsedMs);
+            return report;
+        }
+    }
+}

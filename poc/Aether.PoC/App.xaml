@@ -1,0 +1,13 @@
+<Application x:Class="Aether.PoC.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <SolidColorBrush x:Key="BgBrush"      Color="#0A0A10" />
+        <SolidColorBrush x:Key="CardBrush"    Color="#14141F" />
+        <SolidColorBrush x:Key="AccentBrush"  Color="#A855F7" />
+        <SolidColorBrush x:Key="CyanBrush"    Color="#22D3EE" />
+        <SolidColorBrush x:Key="TextBrush"    Color="#E5E7EB" />
+        <SolidColorBrush x:Key="DimBrush"     Color="#8B8B9E" />
+    </Application.Resources>
+</Application>

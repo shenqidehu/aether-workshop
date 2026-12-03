@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Aether.Core</RootNamespace>
+    <AssemblyName>Aether.Core</AssemblyName>
+    <Version>0.1.0</Version>
+    <Company>YG</Company>
+    <Product>银狼 · 以太工坊</Product>
+    <Description>应用层：协议管理、执行引擎、配置、日志。不引用 WPF。</Description>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Aether.Foundation\Aether.Foundation.csproj" />
+  </ItemGroup>
+
+</Project>

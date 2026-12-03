@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Aether.Foundation</RootNamespace>
+    <AssemblyName>Aether.Foundation</AssemblyName>
+    <Version>0.1.0</Version>
+    <Company>YG</Company>
+    <Product>银狼 · 以太工坊</Product>
+    <Description>基础层：路径解析、JSON、结果类型、环境探测、提权。不引用 WPF。</Description>
+    <DebugType>embedded</DebugType>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <!-- 工具箱只跑 Windows，平台兼容性分析没有意义 -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+</Project>
