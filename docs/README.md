@@ -9,6 +9,7 @@
 | **[03-总体设计方案-v3.md](03-总体设计方案-v3.md)** | ✅ **主文档（v3.1）** | 技术路线已定稿，含 PoC 实测结论 |
 | [04-PoC验证结论.md](04-PoC验证结论.md) | ✅ 已完成 | Win7 SP1 x64 上的实测报告 |
 | [05-M3-桌面美化.md](05-M3-桌面美化.md) | ✅ 已完成 | 美化协议：素材仓库、配置格式、降级链、协议视图宿主 |
+| [06-M4-一键优化.md](06-M4-一键优化.md) | ✅ 已完成 | 优化协议：360 清理、默认浏览器、视频关联、注册表实测 |
 | [01-总体设计方案.md](01-总体设计方案.md) | 📦 历史 | v0.1，WinForms 方案，已作废 |
 | [02-总体设计方案-v2.md](02-总体设计方案-v2.md) | ⛔ 已作废 | v2.0，.NET Framework 4.8 方案，技术栈部分不适用 |
 
@@ -18,11 +19,13 @@
 |---|---|
 | 项目名 | 银狼 · 以太工坊（Silver Wolf · Aether Workshop）/ 短名 SWT |
 | 技术栈 | **.NET 6.0.36 self-contained + WPF**（不能用 .NET 7+，从未支持 Win7） |
-| 体积 | 140.7 MB / 299 文件 |
-| 启动 | Win7 VM 实测约 2 s（真机预计 3–5 s，预算 10 s） |
+| 体积 | 141.7 MB / 312 文件 |
+| 启动 | Win7 VM 实测 **2621 ms**（真机预计 3–5 s，预算 10 s） |
 | 部署 | 整个目录放 `D:\Tools\SWT\`，D 盘不还原 → 运行时永远在 |
 | 目标框架 | `net6.0-windows`，RID `win-x64` |
 | 已实测 | Win7 SP1 x64 上完整运行，无缺 DLL，无 0x80070057 |
+| 协议数 | 3 个（桌面美化 / 一键优化 / 诊断中心） |
+| 重放耗时 | 美化 37 ms（幂等）、优化 302 ms |
 
 ## 三条禁令（实测踩出来的）
 
@@ -42,23 +45,35 @@ $env:DOTNET_ROOT = "D:\dotnet-sdk6"
     -o <输出目录>
 ```
 
+或直接用 `tools/publish.ps1 -Output <目录>`。
+
 ## 开发环境
 
 | 项 | 位置 |
 |---|---|
 | .NET 6 SDK | `D:\dotnet-sdk6`（绿色解压，不污染系统） |
-| PoC 源码 | `poc/Aether.PoC/` |
-| PoC 产物 | `poc/out/` |
+| 源码 | `src/`（Foundation / Capabilities / Core / Shell / Protocols.*） |
+| 模块产物 | `modules/`（每个协议一个子目录） |
+| 自测工具 | `tools/Aether.SelfTest/` |
+| 图标生成 | `tools/make-app-icon.py`（Pillow，生成 7 帧 ICO） |
+| 素材生成 | `tools/make-assets.ps1`（壁纸 + 图标仓库） |
 | Win7 测试 VM | `D:\vm\win7-dev\vm\win7-dev.vmx` |
-| VM 账号 | `aaa` / `123456` |
-| 共享文件夹 | `D:\vm\win7-dev\guest` → `\\vmware-host\Shared Folders\guest` |
+| VM 账号 | `aaa` / `123456`（已配自动登录） |
+| VM 控制 | `tools/vnc-*.py`（VNC 通道，绕过 VMware 的合成输入过滤） |
+| 共享文件夹 | `D:\vm\win7-dev\guest` → `\\vmware-host\Shared Folders\guest`（**仅 GUI 模式可用**） |
 | 环境检测脚本 | `tools/check-env/`（给真机用） |
 
 ## 图片
 
 | 图 | 说明 |
 |---|---|
+| [app-icon.png](app-icon.png) | 程序图标（银狼，紫底青边，7 帧 ICO） |
 | [poc-window.png](poc-window.png) | PoC 在本机 Win11 运行 |
 | [vm-poc-win7.png](vm-poc-win7.png) | **PoC 在 Win7 SP1 VM 运行（关键证据）** |
+| [m3-beautify.png](m3-beautify.png) | M3 美化页（Win11） |
+| [vm-m3-win7.png](vm-m3-win7.png) | M3 美化页（Win7 VM） |
+| [vm-m3-wallpaper-applied.png](vm-m3-wallpaper-applied.png) | **M3 壁纸真实生效（Win7 桌面）** |
+| [vm-m4-optimize.png](vm-m4-optimize.png) | M4 优化页（Win7 VM） |
+| [vm-m4-ready.png](vm-m4-ready.png) | **M4 执行完成：三项均已就绪** |
 | [vm-01.png](vm-01.png) | Win7 安装进行中 |
 | [poc-screenshot.png](poc-screenshot.png) | 早期截图（被 DSH 窗口遮挡） |
