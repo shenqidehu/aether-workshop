@@ -1,104 +1,205 @@
 # 银狼 · 以太工坊
 
-> Silver Wolf · Aether Workshop
-> 在每次重启都会被还原的机器上，用一次点击、三秒之内，把桌面、图标、默认程序、文件关联全部重建到你喜欢的样子；并告诉你为什么失败。
+> **Silver Wolf · Aether Workshop**
+> 在每次重启都会被还原的机器上，一次点击、三秒之内，把桌面、图标、默认程序、文件关联全部重建到你喜欢的样子 —— 并告诉你为什么失败。
+
+![主界面](docs/m1-executed.png)
+
+<p>
+  <img alt="platform" src="https://img.shields.io/badge/platform-Windows%207%20SP1%2B-0078D6?style=flat-square">
+  <img alt="runtime" src="https://img.shields.io/badge/.NET-6.0.36%20self--contained-512BD4?style=flat-square">
+  <img alt="ui" src="https://img.shields.io/badge/UI-WPF-A855F7?style=flat-square">
+  <img alt="size" src="https://img.shields.io/badge/size-140.9%20MB-22D3EE?style=flat-square">
+  <img alt="startup" src="https://img.shields.io/badge/startup-404%20ms-34D399?style=flat-square">
+  <img alt="status" src="https://img.shields.io/badge/M1-done-34D399?style=flat-square">
+</p>
 
 ---
 
-## 这是什么
+## 为什么做这个
 
-面向 **Windows 7 SP1 + 还原软件环境**（冰点还原等）的桌面个性化与优化工具箱。
+学校教室、企业培训室的机器常常装着**冰点还原**一类的还原软件：C 盘每次重启都回到出厂状态。
 
-核心设计前提：**C 盘每次重启被还原，D 盘不被还原**。所以工具箱不是"配置持久化工具"，而是 **"幂等重放器"** —— 配置和运行时全部放 D 盘，开机后点一次，几秒内把环境重建好。
+这意味着：
+
+- 换的壁纸，重启没了
+- 改的默认浏览器，重启没了
+- 换的桌面图标，重启没了
+- 装好的 .NET Framework，重启也没了
+
+普通工具的做法是"设置一次，永久生效"——在这个环境里**物理上不存在**。
+
+所以这个项目的定位不是「配置持久化工具」，而是 **「幂等重放器」**：
+
+```
+配置存 D 盘（不被还原）
+      ↓
+开机 → 双击 → 3 秒 → 点「全部重建」
+      ↓
+桌面、图标、默认程序、文件关联 全部回到你想要的样子
+```
+
+## 核心设计
+
+### 1. 运行时跟着程序走
+
+不依赖系统装的 .NET Framework（那东西在 C 盘，会被还原）。
+
+用 **.NET 6 self-contained** 发布，把整个运行时（140 MB）打进程序目录，一起放在 **D 盘**。系统盘还原抹掉的是 C 盘的东西，D 盘原封不动 —— 运行时也就永远在。
+
+> 已在 **Windows 7 SP1 Professional x64** 实测通过：进程正常启动、窗口正常渲染、无缺 DLL、无 `0x80070057`。详见 [PoC 验证结论](docs/04-PoC验证结论.md)。
+
+### 2. 一切功能必须幂等
+
+执行 1 次和执行 100 次结果完全一致，不产生累积副作用。
+
+### 3. 状态可视化
+
+每个子项显示 `●已应用 / ◐部分 / ○未应用`。重建时只动未应用的，进一步省时间。
+
+### 4. 失败必须可解释
+
+不只报错，要给「为什么」和「下一步怎么做」。诊断中心会记录完整时间线，一键导出报告包。
+
+## 功能规划
+
+以「协议」为单位的插件化架构，四个首批协议：
+
+| 协议 | 做什么 | 状态 |
+|---|---|---|
+| **桌面美化** | 从 GitHub 仓库拉壁纸与图标，一键换壁纸；对桌面上每个 `.lnk` 单独换图标 | 待开发 |
+| **一键优化** | 退出 360 全家桶；默认浏览器改为带自定义 profile 的 Firefox；视频文件默认用 VLC 打开 | 待开发 |
+| **资源下载** | 输入 GitHub 仓库或任意 URL，浏览并下载；内置多线程下载器；可被 Firefox 插件接管 | 待开发 |
+| **诊断中心** | 22 项环境体检、三层日志、崩溃捕获、一键生成诊断报告包 | 骨架已跑通 |
 
 ## 技术栈
 
-| 项 | 值 |
+| 项 | 值 | 说明 |
+|---|---|---|
+| 运行时 | **.NET 6.0.36** self-contained | 最后一个官方支持 Win7 SP1 的版本 |
+| UI | **WPF** | 大屏触控 + 矢量缩放 + 主题化 |
+| 架构 | MVVM，五层分离 | View / ViewModel / Core / Capabilities / Foundation |
+| 目标框架 | `net6.0-windows` | |
+| RID | `win-x64` | |
+| 发布体积 | **140.9 MB / 302 文件** | 含完整 .NET 运行时 |
+| 启动 | **404 ms**（Win11 实测） | Win7 预计 3–5 s |
+
+> ⚠️ **不能用 .NET 7+**。微软 2022-06-21 明确 "They will not be supported with .NET 7+"，.NET 7 从未支持 Win7。.NET 6 是唯一可选。
+
+## 三条禁令
+
+发布参数里**绝对不能**出现这三项，每一条都是实测踩出来的：
+
+| 禁令 | 后果 |
 |---|---|
-| 运行时 | .NET **6.0.36** self-contained（不能用 .NET 7+，从未支持 Win7） |
-| UI | WPF |
-| 架构 | MVVM，View / ViewModel / Core / Capabilities / Foundation 五层 |
-| 目标框架 | `net6.0-windows` |
-| RID | `win-x64` |
-| 分发体积 | ≈ 141 MB / 299 文件 |
-| 启动 | 实测 500 ms（Win11），Win7 预计 3–5 s |
+| ❌ `InvariantGlobalization=true` | WPF 字体缓存抛 `CultureNotFoundException: en is an invalid culture identifier`，启动即崩 |
+| ❌ `PublishTrimmed` | WPF 官方禁用，报 `NETSDK1168` |
+| ❌ `PublishSingleFile` | 解压到 `%TEMP%\.net`，还原环境每次冷启动重解压 |
 
-## 目录结构
+## 快速开始
 
-```
-P1/
-├─ src/
-│  ├─ Aether.Foundation/     基础层：路径变量、JSON、结果类型、环境、提权（不引 WPF）
-│  ├─ Aether.Core/           应用层：协议管理、执行引擎、配置、日志（不引 WPF）
-│  └─ Aether.Shell/          WPF 主程序：导航壳、主题、ViewModel
-├─ modules/                  协议目录（每个子目录一个协议）
-├─ resources/                资源仓库（壁纸 / 图标，同时是功能一的默认数据源）
-├─ docs/                     设计文档
-├─ tools/                    构建、VM、环境检测脚本
-└─ poc/                      M0.5 可行性验证（已完成，留作参考）
-```
-
-## 构建
-
-需要 .NET 6 SDK。本机是绿色版，装在 `D:\dotnet-sdk6`。
+需要 .NET 6 SDK。本机用的是绿色版，解压在 `D:\dotnet-sdk6`。
 
 ```powershell
-# Debug
+# Debug 构建
 .\tools\build.ps1
 
 # Release + self-contained（产出可直接拷到 Win7 的目录）
 .\tools\publish.ps1
 ```
 
-手动构建：
+发布产物结构：
 
-```powershell
-$env:DOTNET_ROOT = "D:\dotnet-sdk6"
-& "D:\dotnet-sdk6\dotnet.exe" build src\Aether.Shell\Aether.Shell.csproj -c Debug
+```
+publish/win-x64/
+├─ SWToolbox.exe            启动器
+├─ Aether.Core.dll          应用层
+├─ Aether.Foundation.dll    基础层
+├─ Aether.Shell.dll         主程序
+├─ hostfxr.dll              ┐
+├─ hostpolicy.dll           │ .NET 6 运行时
+├─ coreclr.dll              │ （约 60 个文件）
+├─ PresentationFramework.dll│
+├─ wpfgfx_cor3.dll          ┘
+└─ modules/                 协议目录
 ```
 
-## 三条禁令
+整份目录拷到目标机的 `D:\Tools\SWT\` 即可运行，不需要装任何东西。
 
-发布参数里**绝对不能**出现这三项，全部是实测踩出来的（见 [docs/03-总体设计方案-v3.md](docs/03-总体设计方案-v3.md) §3.6）：
+## 目录结构
 
-| 禁令 | 后果 |
-|---|---|
-| ❌ `InvariantGlobalization=true` | WPF 字体缓存抛 `CultureNotFoundException`，启动即崩 |
-| ❌ `PublishTrimmed` | WPF 官方禁用，报 `NETSDK1168` |
-| ❌ `PublishSingleFile` | 解压到 `%TEMP%\.net`，还原环境每次冷启动重解压 |
+```
+P1/
+├─ src/
+│  ├─ Aether.Foundation/          基础层：路径变量、JSON、结果类型、环境、提权
+│  ├─ Aether.Core/                应用层：协议管理、执行引擎、配置、日志
+│  ├─ Aether.Shell/               WPF 主程序
+│  └─ Aether.Protocols.Diagnostics/  诊断中心协议
+├─ modules/                       协议目录（运行时扫描这里）
+├─ resources/                     资源仓库（壁纸 / 图标）
+├─ docs/                          设计文档
+├─ tools/                         构建、VM、环境检测脚本
+└─ poc/                           M0.5 可行性验证
+```
 
-## 开发状态
-
-| 里程碑 | 内容 | 状态 |
-|---|---|---|
-| M0 | 方案评审 | ✅ |
-| M0.5 | PoC 验证（.NET 6 SC + WPF 在 Win7 SP1 x64） | ✅ 通过 |
-| **M1** | **骨架：Foundation + Core + WPF 壳 + 导航 + 主题 + 模块加载 + 日志** | ✅ **当前** |
-| M2 | 能力层：Http/Mirror、Registry、Shell(lnk)、Icon、Wallpaper、Process | ⏳ |
-| M3 | 桌面美化协议 | ⏳ |
-| M4 | 一键优化协议 | ⏳ |
-| M5 | 诊断中心协议 | ⏳ |
-| M6 | 资源下载协议 | ⏳ |
-| M7 | Firefox 联动 | ⏳ |
-| M8 | 打磨 + 真机验证 + 打包 | ⏳ |
+**硬约束**：`Aether.Foundation` 与 `Aether.Core` **不引用 WPF**。这样降级到 WinForms 时只重写 View 层，其余全部复用。
 
 ## 加一个协议
 
+不需要改主程序一行代码。
+
 ```
 modules/my-protocol/
-├─ protocol.json          清单（id / name / type / entry / view ...）
-└─ MyProtocol.dll         原生模块：实现 Aether.Core.Protocols.IProtocol
+├─ protocol.json        清单
+└─ MyProtocol.dll       实现 Aether.Core.Protocols.IProtocol
 ```
 
-不需要改主程序一行代码。详见 [docs/03-总体设计方案-v3.md](docs/03-总体设计方案-v3.md) §7。
+```jsonc
+{
+  "id": "my-protocol",
+  "name": "我的协议",
+  "type": "native",
+  "entry": "MyProtocol.dll",
+  "order": 100
+}
+```
+
+生命周期：`Validate → Plan → Execute × N → Probe → 可选 Rollback`。
+
+完整规范和示例代码见 [modules/README.md](modules/README.md)。
 
 ## 文档
 
 | 文档 | 说明 |
 |---|---|
+| [docs/03-总体设计方案-v3.md](docs/03-总体设计方案-v3.md) | **主方案**：架构、扩展规范、四个功能设计、风险矩阵 |
+| [docs/04-PoC验证结论.md](docs/04-PoC验证结论.md) | Win7 SP1 x64 实测报告 |
 | [docs/README.md](docs/README.md) | 文档索引 |
-| [docs/03-总体设计方案-v3.md](docs/03-总体设计方案-v3.md) | **主方案（v3.1）** |
-| [docs/04-PoC验证结论.md](docs/04-PoC验证结论.md) | Win7 实测报告 |
+| [modules/README.md](modules/README.md) | 协议开发规范 |
+
+## 路线图
+
+| 里程碑 | 内容 | 状态 |
+|---|---|---|
+| M0 | 方案评审 | ✅ |
+| M0.5 | PoC 验证（.NET 6 SC + WPF 在 Win7 SP1 x64） | ✅ |
+| M1 | 骨架：Foundation + Core + WPF 壳 + 导航 + 主题 + 模块加载 + 日志 | ✅ |
+| M2 | 能力层：Http/Mirror、Registry、Shell(lnk)、Icon、Wallpaper、Process | ⏳ |
+| M3 | 桌面美化协议 | ⏳ |
+| M4 | 一键优化协议 | ⏳ |
+| M5 | 诊断中心完整版 | ⏳ |
+| M6 | 资源下载协议 | ⏳ |
+| M7 | Firefox 联动 | ⏳ |
+| M8 | 打磨 + 真机验证 + 打包 | ⏳ |
+
+## 环境
+
+| 项 | 值 |
+|---|---|
+| 目标机 | 希沃交互智能平板一体机（Windows 7 SP1） |
+| 典型配置 | i3/i5 四代 + Intel 核显 + 4 GB + 1080p + 红外触摸 |
+| 还原软件 | C 盘还原 / D 盘不还原 |
+| 开发机 | Windows 11 + VMware Workstation 17 |
 
 ## 许可
 
