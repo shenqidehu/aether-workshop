@@ -12,6 +12,7 @@ using Aether.Core.Protocols;
 using Aether.Foundation;
 using Aether.Protocols.Beautify;
 using Aether.Protocols.Diagnostics;
+using Aether.Protocols.Optimize;
 
 namespace Aether.SelfTest
 {
@@ -336,6 +337,70 @@ namespace Aether.SelfTest
             Console.WriteLine($"---- 美化测试：{btyPass} 通过 / {btyFail} 失败 ----");
             Console.WriteLine();
 
+            // ---- 一键优化协议（M4）----
+            // 只跑 Validate / Plan / Probe。Execute 会真的改开发机的默认浏览器和文件关联，
+            // 这一步留给 Win7 虚拟机验证。
+            Console.WriteLine("---- 一键优化协议 ----");
+            int optPass = 0, optFail = 0;
+            try
+            {
+                var opt = new OptimizeProtocol();
+
+                // 1. 命令行拼装
+                var ffCmd = OptimizeProtocol.BuildFirefoxCommand(
+                    @"C:\FF\firefox.exe", @"D:\SWT\data\firefox-profile");
+                var cmdOk = ffCmd.Contains("-osint")
+                            && ffCmd.Contains("-url \"%1\"")
+                            && ffCmd.Contains("-profile \"D:\\SWT\\data\\firefox-profile\"");
+                Console.WriteLine(cmdOk
+                    ? $"  ✔ {"FirefoxCmd",-12} {ffCmd}"
+                    : $"  ✘ {"FirefoxCmd",-12} {ffCmd}");
+                if (cmdOk) optPass++; else optFail++;
+
+                // 2. 程序定位
+                var ff = ToolLocator.FindFirefox(ctx.Registry);
+                var vlc = ToolLocator.FindVlc(ctx.Registry);
+                Console.WriteLine($"  · {"Locate",-12} firefox = {(string.IsNullOrWhiteSpace(ff) ? "未安装" : ff)}");
+                Console.WriteLine($"  · {"Locate",-12} vlc     = {(string.IsNullOrWhiteSpace(vlc) ? "未安装" : vlc)}");
+
+                // 3. Validate
+                var vr = await opt.ValidateAsync(ctx, CancellationToken.None);
+                Console.WriteLine(vr.Ok
+                    ? $"  ✔ {"Validate",-12} 通过"
+                    : $"  ✘ {"Validate",-12} {vr.Message}");
+                if (vr.Ok) optPass++; else optFail++;
+
+                // 4. Plan
+                var optPlan = await opt.PlanAsync(ctx, CancellationToken.None);
+                var planOk = optPlan.Count > 0;
+                Console.WriteLine(planOk
+                    ? $"  ✔ {"Plan",-12} {optPlan.Count} 步"
+                    : $"  ✘ {"Plan",-12} 空计划");
+                foreach (var a in optPlan)
+                {
+                    Console.WriteLine($"       · {a.Id,-10} {a.Description}");
+                }
+                if (planOk) optPass++; else optFail++;
+
+                // 5. Probe（只读）
+                var optState = await opt.ProbeAsync(ctx, CancellationToken.None);
+                Console.WriteLine($"  ✔ {"Probe",-12} {optState.State} — {optState.Summary}");
+                foreach (var kv in optState.Items)
+                {
+                    Console.WriteLine($"       · {kv.Key,-10} {kv.Value}");
+                }
+                optPass++;
+            }
+            catch (Exception ex)
+            {
+                Report("Optimize", false, ex.GetType().Name + ": " + ex.Message);
+                optFail++;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine($"---- 优化测试：{optPass} 通过 / {optFail} 失败 ----");
+            Console.WriteLine();
+
             // ---- 走完整执行流水线 ----
             Console.WriteLine("---- 执行诊断协议（Validate → Plan → Execute → Probe）----");
             Console.WriteLine();
@@ -366,7 +431,7 @@ namespace Aether.SelfTest
 
             Console.WriteLine();
             Console.WriteLine("==================================================");
-            var allOk = fail == 0 && modFail == 0 && btyFail == 0 && report.FailCount == 0;
+            var allOk = fail == 0 && modFail == 0 && btyFail == 0 && optFail == 0 && report.FailCount == 0;
             Console.WriteLine(allOk ? "  全部通过" : "  有失败项，见上");
             Console.WriteLine("==================================================");
 

@@ -23,6 +23,8 @@
     <ProjectReference Include="..\..\src\Aether.Protocols.Diagnostics\Aether.Protocols.Diagnostics.csproj" />
     <!-- 编译期引用：自测要直接调 Catalog / ThumbService / BeautifyProtocol -->
     <ProjectReference Include="..\..\src\Aether.Protocols.Beautify\Aether.Protocols.Beautify.csproj" />
+    <!-- 一键优化协议：只做 Validate/Plan/Probe，不 Execute（会改开发机注册表） -->
+    <ProjectReference Include="..\..\src\Aether.Protocols.Optimize\Aether.Protocols.Optimize.csproj" />
   </ItemGroup>
 
 </Project>

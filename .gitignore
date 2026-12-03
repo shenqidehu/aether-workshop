@@ -34,3 +34,10 @@ desktop.ini
 # 实测证据保留
 !docs/*.log
 !docs/win7-*.txt
+
+# 构建与调试临时产物
+build/
+__pycache__/
+*.pyc
+docs/vm-live-*.png
+docs/vm-cap-*.png

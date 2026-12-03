@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -9,11 +9,11 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Aether.Shell</RootNamespace>
     <AssemblyName>SWToolbox</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.4.0</Version>
     <Company>YG</Company>
     <Product>银狼 · 以太工坊</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon></ApplicationIcon>
+    <ApplicationIcon>Assets\aether.ico</ApplicationIcon>
     <DebugType>embedded</DebugType>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
@@ -23,6 +23,11 @@
     <ProjectReference Include="..\Aether.Foundation\Aether.Foundation.csproj" />
   </ItemGroup>
 
+  <!-- 应用图标：同时作为 exe 图标（ApplicationIcon）和窗口图标（Resource） -->
+  <ItemGroup>
+    <Resource Include="Assets\aether.ico" />
+  </ItemGroup>
+
   <!-- ==================================================================
        模块构建顺序
        ReferenceOutputAssembly=false：只保证先构建模块，不把模块编进主程序。
@@ -30,6 +35,8 @@
        ================================================================== -->
   <ItemGroup>
     <ProjectReference Include="..\Aether.Protocols.Beautify\Aether.Protocols.Beautify.csproj"
+                      ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\Aether.Protocols.Optimize\Aether.Protocols.Optimize.csproj"
                       ReferenceOutputAssembly="false" Private="false" />
     <ProjectReference Include="..\Aether.Protocols.Diagnostics\Aether.Protocols.Diagnostics.csproj"
                       ReferenceOutputAssembly="false" Private="false" />

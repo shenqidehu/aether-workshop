@@ -1,0 +1,347 @@
+﻿<UserControl x:Class="Aether.Protocols.Optimize.Views.OptimizeView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             FontFamily="Microsoft YaHei UI, Microsoft YaHei, SimHei, Segoe UI"
+             TextOptions.TextFormattingMode="Display"
+             UseLayoutRounding="True">
+
+    <!--
+        一键优化页。配色与主程序 Themes/Colors.xaml 一致，
+        但在这里自带一份，模块不依赖 Shell 的资源字典。
+    -->
+
+    <UserControl.Resources>
+
+        <SolidColorBrush x:Key="B.Card"        Color="#14141F" />
+        <SolidColorBrush x:Key="B.CardHover"   Color="#1A1A28" />
+        <SolidColorBrush x:Key="B.Border"      Color="#2A2A3A" />
+        <SolidColorBrush x:Key="B.Text"        Color="#E5E7EB" />
+        <SolidColorBrush x:Key="B.TextDim"     Color="#8B8B9E" />
+        <SolidColorBrush x:Key="B.TextFaint"   Color="#5A5A6E" />
+        <SolidColorBrush x:Key="B.Purple"      Color="#A855F7" />
+        <SolidColorBrush x:Key="B.Cyan"        Color="#22D3EE" />
+        <SolidColorBrush x:Key="B.Pink"        Color="#F472B6" />
+        <SolidColorBrush x:Key="B.Green"       Color="#34D399" />
+        <SolidColorBrush x:Key="B.InputBg"     Color="#0F0F18" />
+
+        <LinearGradientBrush x:Key="B.PurpleGradient" StartPoint="0,0" EndPoint="1,0">
+            <GradientStop Color="#7C3AED" Offset="0" />
+            <GradientStop Color="#A855F7" Offset="1" />
+        </LinearGradientBrush>
+
+        <!-- ==================== 开关 ==================== -->
+
+        <Style x:Key="Switch" TargetType="CheckBox">
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Border x:Name="track" Width="48" Height="26" CornerRadius="13"
+                                Background="{StaticResource B.Border}">
+                            <Ellipse x:Name="thumb" Width="20" Height="20" Fill="#FFFFFF"
+                                     HorizontalAlignment="Left" Margin="3,0,0,0" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="track" Property="Background"
+                                        Value="{StaticResource B.PurpleGradient}" />
+                                <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right" />
+                                <Setter TargetName="thumb" Property="Margin" Value="0,0,3,0" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="track" Property="Opacity" Value="0.88" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ==================== 按钮 ==================== -->
+
+        <Style x:Key="GhostButton" TargetType="Button">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="MinWidth" Value="72" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{StaticResource B.Text}" />
+            <Setter Property="Background" Value="{StaticResource B.Card}" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}"
+                                BorderBrush="{StaticResource B.Border}" BorderThickness="1"
+                                CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              Margin="14,0" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Background"
+                                        Value="{StaticResource B.CardHover}" />
+                                <Setter TargetName="bd" Property="BorderBrush"
+                                        Value="{StaticResource B.Purple}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.35" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+            <Setter Property="Height" Value="40" />
+            <Setter Property="MinWidth" Value="120" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="{StaticResource B.PurpleGradient}" />
+        </Style>
+
+        <!-- ==================== 路径输入 ==================== -->
+
+        <Style x:Key="PathBox" TargetType="TextBox">
+            <Setter Property="Height" Value="34" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="Foreground" Value="{StaticResource B.Text}" />
+            <Setter Property="Background" Value="{StaticResource B.InputBg}" />
+            <Setter Property="CaretBrush" Value="{StaticResource B.Cyan}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="BorderBrush" Value="{StaticResource B.Border}" />
+            <Setter Property="Padding" Value="10,0" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"
+                                          VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+    </UserControl.Resources>
+
+    <Grid Margin="32,24,32,0">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- ===== 三张卡片 ===== -->
+
+        <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+
+                <!-- ===== 360 ===== -->
+                <Border Background="{StaticResource B.Card}" BorderBrush="{StaticResource B.Border}"
+                        BorderThickness="1" CornerRadius="8" Padding="20,18" Margin="0,0,0,14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Row="0" Grid.Column="0" Width="42" Height="42" CornerRadius="8"
+                                Background="#1F1A0A" Margin="0,0,16,0" VerticalAlignment="Top">
+                            <TextBlock Text="360" FontSize="13" FontWeight="Bold" Foreground="{StaticResource B.Pink}" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Row="0" Grid.Column="1">
+                            <TextBlock Text="清理 360 全家桶" FontSize="16" FontWeight="SemiBold"
+                                       Foreground="{StaticResource B.Text}" />
+                            <TextBlock Text="{Binding Kill360Summary}" FontSize="12.5"
+                                       Foreground="{StaticResource B.TextDim}" Margin="0,5,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <CheckBox Grid.Row="0" Grid.Column="2" Style="{StaticResource Switch}"
+                                  IsChecked="{Binding Kill360Enabled, Mode=TwoWay}"
+                                  VerticalAlignment="Top" Margin="12,2,0,0" />
+
+                        <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                                    Orientation="Horizontal" Margin="0,12,0,0">
+                            <Border Background="#1A1A28" CornerRadius="4" Padding="9,3" Margin="0,0,8,0">
+                                <TextBlock Text="多级降级：Kill → taskkill → sc stop" FontSize="11.5"
+                                           Foreground="{StaticResource B.TextFaint}" />
+                            </Border>
+                            <Border CornerRadius="4" Padding="9,3">
+                                <Border.Style>
+                                    <Style TargetType="Border">
+                                        <Setter Property="Background" Value="#2A1420" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Kill360Ok}" Value="True">
+                                                <Setter Property="Background" Value="#0F2A20" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
+                                <TextBlock FontSize="11.5">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="有进程在运行" />
+                                            <Setter Property="Foreground" Value="{StaticResource B.Pink}" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Kill360Ok}" Value="True">
+                                                    <Setter Property="Text" Value="干净" />
+                                                    <Setter Property="Foreground" Value="{StaticResource B.Green}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- ===== Firefox ===== -->
+                <Border Background="{StaticResource B.Card}" BorderBrush="{StaticResource B.Border}"
+                        BorderThickness="1" CornerRadius="8" Padding="20,18" Margin="0,0,0,14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Row="0" Grid.Column="0" Width="42" Height="42" CornerRadius="8"
+                                Background="#1A1020" Margin="0,0,16,0" VerticalAlignment="Top">
+                            <TextBlock Text="FF" FontSize="15" FontWeight="Bold" Foreground="#F97316" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Row="0" Grid.Column="1">
+                            <TextBlock Text="Firefox 设为默认浏览器" FontSize="16" FontWeight="SemiBold"
+                                       Foreground="{StaticResource B.Text}" />
+                            <TextBlock Text="{Binding FirefoxSummary}" FontSize="12.5"
+                                       Foreground="{StaticResource B.TextDim}" Margin="0,5,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <CheckBox Grid.Row="0" Grid.Column="2" Style="{StaticResource Switch}"
+                                  IsChecked="{Binding FirefoxEnabled, Mode=TwoWay}"
+                                  VerticalAlignment="Top" Margin="12,2,0,0" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="firefox.exe" FontSize="11.5"
+                                   Foreground="{StaticResource B.TextFaint}" Margin="0,12,0,5" />
+
+                        <Grid Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Style="{StaticResource PathBox}"
+                                     Text="{Binding FirefoxPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     IsEnabled="{Binding FirefoxEnabled}" />
+                            <Button Grid.Column="1" Content="浏览" Margin="8,0,0,0"
+                                    Style="{StaticResource GhostButton}"
+                                    Command="{Binding BrowseFirefoxCommand}"
+                                    IsEnabled="{Binding FirefoxEnabled}" />
+                        </Grid>
+
+                        <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal"
+                                    Margin="0,10,0,0" Visibility="Collapsed" />
+                    </Grid>
+                </Border>
+
+                <!-- ===== VLC ===== -->
+                <Border Background="{StaticResource B.Card}" BorderBrush="{StaticResource B.Border}"
+                        BorderThickness="1" CornerRadius="8" Padding="20,18" Margin="0,0,0,14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Grid.Row="0" Grid.Column="0" Width="42" Height="42" CornerRadius="8"
+                                Background="#0F1A24" Margin="0,0,16,0" VerticalAlignment="Top">
+                            <TextBlock Text="▶" FontSize="18" HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" Foreground="{StaticResource B.Cyan}" />
+                        </Border>
+
+                        <StackPanel Grid.Row="0" Grid.Column="1">
+                            <TextBlock Text="视频关联到 VLC" FontSize="16" FontWeight="SemiBold"
+                                       Foreground="{StaticResource B.Text}" />
+                            <TextBlock Text="{Binding VideoSummary}" FontSize="12.5"
+                                       Foreground="{StaticResource B.TextDim}" Margin="0,5,0,0"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <CheckBox Grid.Row="0" Grid.Column="2" Style="{StaticResource Switch}"
+                                  IsChecked="{Binding VideoEnabled, Mode=TwoWay}"
+                                  VerticalAlignment="Top" Margin="12,2,0,0" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="vlc.exe" FontSize="11.5"
+                                   Foreground="{StaticResource B.TextFaint}" Margin="0,12,0,5" />
+
+                        <Grid Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBox Grid.Column="0" Style="{StaticResource PathBox}"
+                                     Text="{Binding VlcPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     IsEnabled="{Binding VideoEnabled}" />
+                            <Button Grid.Column="1" Content="浏览" Margin="8,0,0,0"
+                                    Style="{StaticResource GhostButton}"
+                                    Command="{Binding BrowseVlcCommand}"
+                                    IsEnabled="{Binding VideoEnabled}" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ==================== 底部 ==================== -->
+
+        <Grid Grid.Row="1" Margin="0,16,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center">
+                <Ellipse Width="7" Height="7" Fill="{StaticResource B.Cyan}"
+                         VerticalAlignment="Center" Margin="0,0,9,0" />
+                <TextBlock Text="{Binding Status}" FontSize="13"
+                           Foreground="{StaticResource B.TextDim}" VerticalAlignment="Center" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Content="自动探测" Style="{StaticResource GhostButton}"
+                        Command="{Binding AutoDetectCommand}" Margin="0,0,10,0" />
+                <Button Content="刷新状态" Style="{StaticResource GhostButton}"
+                        Command="{Binding RefreshCommand}" Margin="0,0,10,0" />
+                <Button Content="保存配置" Style="{StaticResource PrimaryButton}"
+                        Command="{Binding SaveCommand}" />
+            </StackPanel>
+        </Grid>
+
+    </Grid>
+</UserControl>

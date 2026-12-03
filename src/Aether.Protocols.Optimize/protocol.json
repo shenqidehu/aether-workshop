@@ -1,0 +1,29 @@
+{
+  "id": "one-click-optimize",
+  "name": "一键优化",
+  "subtitle": "进程清理 · 默认浏览器 · 视频关联",
+  "version": "0.4.0",
+  "author": "YG",
+  "icon": "⚡",
+  "accent": "#22D3EE",
+  "order": 20,
+  "type": "native",
+  "entry": "Aether.Protocol.Optimize.dll",
+  "view": "Aether.Protocols.Optimize.Views.OptimizeView",
+  "requires": {
+    "admin": false,
+    "minOs": "6.1",
+    "dotnet": "6.0",
+    "paths": []
+  },
+  "permissions": [
+    "fs.write.data",
+    "registry.write.hkcu",
+    "registry.write.hklm",
+    "process.kill",
+    "shell.assoc"
+  ],
+  "config": {
+    "schema": ""
+  }
+}

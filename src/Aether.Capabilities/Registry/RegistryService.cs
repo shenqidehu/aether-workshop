@@ -116,6 +116,47 @@ namespace Aether.Capabilities.Registry
         public string GetDefault(Hive hive, string key, string fallback = null)
             => GetString(hive, key, null, fallback);
 
+        /// <summary>
+        /// 列出某键下的所有值名。
+        /// 清理开机启动项时需要先枚举再逐个判断，不能盲删。
+        /// </summary>
+        public List<string> GetValueNames(Hive hive, string key)
+        {
+            var list = new List<string>();
+            try
+            {
+                using var root = OpenHive(hive);
+                if (root == null) return list;
+                using var k = root.OpenSubKey(key, false);
+                if (k == null) return list;
+                foreach (var n in k.GetValueNames()) list.Add(n);
+            }
+            catch (Exception ex)
+            {
+                _log?.Warn($"枚举注册表值失败 {hive}\\{key}: {ex.Message}");
+            }
+            return list;
+        }
+
+        /// <summary>列出某键下的所有子键名。</summary>
+        public List<string> GetSubKeyNames(Hive hive, string key)
+        {
+            var list = new List<string>();
+            try
+            {
+                using var root = OpenHive(hive);
+                if (root == null) return list;
+                using var k = root.OpenSubKey(key, false);
+                if (k == null) return list;
+                foreach (var n in k.GetSubKeyNames()) list.Add(n);
+            }
+            catch (Exception ex)
+            {
+                _log?.Warn($"枚举注册表子键失败 {hive}\\{key}: {ex.Message}");
+            }
+            return list;
+        }
+
         // ---------------------------------------------------------------- 写
 
         public bool SetString(Hive hive, string key, string name, string value, bool backup = true)

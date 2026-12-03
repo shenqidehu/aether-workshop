@@ -97,7 +97,7 @@ namespace Aether.Shell.ViewModels
             var glyphs = new Dictionary<string, char>(StringComparer.OrdinalIgnoreCase)
             {
                 ["desktop-beautify"]    = '◈',
-                ["oneclick-optimize"]   = '⚡',
+                ["one-click-optimize"]  = '⚡',
                 ["downloader"]          = '⤓',
                 ["diagnostics"]         = '✦',
             };

@@ -1,0 +1,37 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Aether.Protocols.Optimize</RootNamespace>
+    <AssemblyName>Aether.Protocol.Optimize</AssemblyName>
+    <Version>0.4.0</Version>
+    <Company>YG</Company>
+    <Product>银狼 · 以太工坊</Product>
+    <Description>一键优化协议 —— 结束 360 / 默认浏览器 / 视频关联</Description>
+    <DebugType>embedded</DebugType>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Aether.Core\Aether.Core.csproj" Private="false" />
+    <ProjectReference Include="..\Aether.Capabilities\Aether.Capabilities.csproj" Private="false" />
+    <ProjectReference Include="..\Aether.Foundation\Aether.Foundation.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="protocol.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- 直接输出到 modules\one-click-optimize\ -->
+  <PropertyGroup>
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\modules\one-click-optimize\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
+
+</Project>
