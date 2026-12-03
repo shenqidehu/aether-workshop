@@ -1,174 +1,189 @@
 {
-    "version":  1,
-    "updated":  "2026-12-04",
-    "items":  [
-                  {
-                      "id":  "wp-01",
-                      "name":  "以太紫",
-                      "file":  "images/wp-01.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  113500,
-                      "sha256":  "5624f4c3045a81988ad6de8013e0d66d4d3e2bd48aaf9a3c6979e7a108908721",
-                      "tags":  [
-                                   "暗色",
-                                   "抽象"
-                               ],
-                      "note":  ""
-                  },
-                  {
-                      "id":  "wp-02",
-                      "name":  "深空青",
-                      "file":  "images/wp-02.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  112728,
-                      "sha256":  "b44b8c7ec9bfb1269691ccdd9062fb8e625cdfb4c2c5e60cc9594f0b36efbec6",
-                      "tags":  [
-                                   "暗色",
-                                   "科技"
-                               ],
-                      "note":  ""
-                  },
-                  {
-                      "id":  "wp-03",
-                      "name":  "霓虹粉",
-                      "file":  "images/wp-03.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  109556,
-                      "sha256":  "3e6f0944398033a10711f88efb158186191aa7d7ffb153b76fb3e85f81ca39b3",
-                      "tags":  [
-                                   "暗色",
-                                   "霓虹"
-                               ],
-                      "note":  ""
-                  },
-                  {
-                      "id":  "wp-04",
-                      "name":  "幽蓝",
-                      "file":  "images/wp-04.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  114541,
-                      "sha256":  "41e8be5581b8a48ec0f51988484716dea3b3197e8d788ca268c83071fa39361f",
-                      "tags":  [
-                                   "暗色",
-                                   "极简"
-                               ],
-                      "note":  ""
-                  },
-                  {
-                      "id":  "wp-05",
-                      "name":  "熔金",
-                      "file":  "images/wp-05.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  114563,
-                      "sha256":  "34e42252d6818f0f1947847c74fbb2ba14f1ce8a081417a482fe30708079f6a9",
-                      "tags":  [
-                                   "暖色",
-                                   "暗色"
-                               ],
-                      "note":  ""
-                  },
-                  {
-                      "id":  "wp-06",
-                      "name":  "苔绿",
-                      "file":  "images/wp-06.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  112475,
-                      "sha256":  "7fdea0d8e3e15bec9ba7d3f2ac9fdb3135b4706f0a43ed6b17a80c4ee17d4048",
-                      "tags":  [
-                                   "暗色",
-                                   "自然"
-                               ],
-                      "note":  ""
-                  },
-                  {
-                      "id":  "wp-07",
-                      "name":  "暮光",
-                      "file":  "images/wp-07.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  109932,
-                      "sha256":  "551be913937a00aaa345b9044024d8fd067cd9e87a0fd9f10d25d222ee2919c4",
-                      "tags":  [
-                                   "暗色",
-                                   "渐变"
-                               ],
-                      "note":  ""
-                  },
-                  {
-                      "id":  "wp-08",
-                      "name":  "玄墨",
-                      "file":  "images/wp-08.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  109536,
-                      "sha256":  "43aba4d67ca59bc79de09edfe2f5ea3888c6878a1dc8052f057f3537eedc4a0e",
-                      "tags":  [
-                                   "暗色",
-                                   "极简"
-                               ],
-                      "note":  ""
-                  },
-                  {
-                      "id":  "wp-09",
-                      "name":  "绯红",
-                      "file":  "images/wp-09.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  112538,
-                      "sha256":  "61e03218bfa50e7825746beb264a437269ef649578cd78947cfb78728713668b",
-                      "tags":  [
-                                   "暗色",
-                                   "强烈"
-                               ],
-                      "note":  ""
-                  },
-                  {
-                      "id":  "wp-10",
-                      "name":  "霜白",
-                      "file":  "images/wp-10.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  80920,
-                      "sha256":  "47a580673b87cca12535bdba0a8509c953cfe311144d8e842f24c639bc08b219",
-                      "tags":  [
-                                   "浅色",
-                                   "极简"
-                               ],
-                      "note":  ""
-                  },
-                  {
-                      "id":  "wp-11",
-                      "name":  "晨曦",
-                      "file":  "images/wp-11.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  76884,
-                      "sha256":  "89266bc9771cefb6abb6f3dd0ebc255e3f79b1c41d527341844dc709c8afd62a",
-                      "tags":  [
-                                   "浅色",
-                                   "暖色"
-                               ],
-                      "note":  ""
-                  },
-                  {
-                      "id":  "wp-12",
-                      "name":  "雾青",
-                      "file":  "images/wp-12.jpg",
-                      "width":  1920,
-                      "height":  1080,
-                      "size":  80312,
-                      "sha256":  "aecaa19e352146348c04cb8a58a601c07712aa98551ec1f5042870adab154251",
-                      "tags":  [
-                                   "浅色",
-                                   "冷色"
-                               ],
-                      "note":  ""
-                  }
-              ]
+  "version": 1,
+  "updated": "2026-12-04",
+  "items": [
+    {
+      "id": "wp-01",
+      "name": "以太紫",
+      "file": "images/wp-01.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 113500,
+      "sha256": "5624f4c3045a81988ad6de8013e0d66d4d3e2bd48aaf9a3c6979e7a108908721",
+      "tags": [
+        "暗色",
+        "抽象"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-02",
+      "name": "深空青",
+      "file": "images/wp-02.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 112728,
+      "sha256": "b44b8c7ec9bfb1269691ccdd9062fb8e625cdfb4c2c5e60cc9594f0b36efbec6",
+      "tags": [
+        "暗色",
+        "科技"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-03",
+      "name": "霓虹粉",
+      "file": "images/wp-03.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 109556,
+      "sha256": "3e6f0944398033a10711f88efb158186191aa7d7ffb153b76fb3e85f81ca39b3",
+      "tags": [
+        "暗色",
+        "霓虹"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-04",
+      "name": "幽蓝",
+      "file": "images/wp-04.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 114541,
+      "sha256": "41e8be5581b8a48ec0f51988484716dea3b3197e8d788ca268c83071fa39361f",
+      "tags": [
+        "暗色",
+        "极简"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-05",
+      "name": "熔金",
+      "file": "images/wp-05.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 114563,
+      "sha256": "34e42252d6818f0f1947847c74fbb2ba14f1ce8a081417a482fe30708079f6a9",
+      "tags": [
+        "暖色",
+        "暗色"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-06",
+      "name": "苔绿",
+      "file": "images/wp-06.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 112475,
+      "sha256": "7fdea0d8e3e15bec9ba7d3f2ac9fdb3135b4706f0a43ed6b17a80c4ee17d4048",
+      "tags": [
+        "暗色",
+        "自然"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-07",
+      "name": "暮光",
+      "file": "images/wp-07.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 109932,
+      "sha256": "551be913937a00aaa345b9044024d8fd067cd9e87a0fd9f10d25d222ee2919c4",
+      "tags": [
+        "暗色",
+        "渐变"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-08",
+      "name": "玄墨",
+      "file": "images/wp-08.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 109536,
+      "sha256": "43aba4d67ca59bc79de09edfe2f5ea3888c6878a1dc8052f057f3537eedc4a0e",
+      "tags": [
+        "暗色",
+        "极简"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-09",
+      "name": "绯红",
+      "file": "images/wp-09.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 112538,
+      "sha256": "61e03218bfa50e7825746beb264a437269ef649578cd78947cfb78728713668b",
+      "tags": [
+        "暗色",
+        "强烈"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-10",
+      "name": "霜白",
+      "file": "images/wp-10.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 80920,
+      "sha256": "47a580673b87cca12535bdba0a8509c953cfe311144d8e842f24c639bc08b219",
+      "tags": [
+        "浅色",
+        "极简"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-11",
+      "name": "晨曦",
+      "file": "images/wp-11.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 76884,
+      "sha256": "89266bc9771cefb6abb6f3dd0ebc255e3f79b1c41d527341844dc709c8afd62a",
+      "tags": [
+        "浅色",
+        "暖色"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-12",
+      "name": "雾青",
+      "file": "images/wp-12.jpg",
+      "width": 1920,
+      "height": 1080,
+      "size": 80312,
+      "sha256": "aecaa19e352146348c04cb8a58a601c07712aa98551ec1f5042870adab154251",
+      "tags": [
+        "浅色",
+        "冷色"
+      ],
+      "note": ""
+    },
+    {
+      "id": "wp-13",
+      "name": "银狼·突袭",
+      "file": "images/wp-13.jpg",
+      "width": 1024,
+      "height": 1024,
+      "size": 729929,
+      "sha256": "7f24d613ed000e83fb09ce0842c4b6efcdbe26cebb33926819492af00b9fc6bb",
+      "tags": [
+        "暗色",
+        "角色",
+        "紫色"
+      ],
+      "note": "Silver Wolf — Honkai: Star Rail"
+    }
+  ]
 }
