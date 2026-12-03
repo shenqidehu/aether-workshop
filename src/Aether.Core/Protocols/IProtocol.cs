@@ -24,6 +24,13 @@ namespace Aether.Core.Protocols
         bool IsElevated { get; }
         string SessionId { get; }
 
+        /// <summary>
+        /// 能力层与协议模块统一使用的日志接口。
+        /// Core 的 LogService 是完整实现，但协议模块只需要写，不需要读，
+        /// 所以这里暴露窄接口，避免模块被迫引用 Core 的日志实现细节。
+        /// </summary>
+        ILogSink LogSink { get; }
+
         /// <summary>渲染信息由 Shell 层注入，Core 不引用 WPF。</summary>
         IRenderInfo Render { get; }
 
@@ -90,6 +97,17 @@ namespace Aether.Core.Protocols
                                         CancellationToken ct);
         Task<ProtocolStateResult> ProbeAsync(IContext ctx, CancellationToken ct);
         Task<RollbackResult> RollbackAsync(IContext ctx, CancellationToken ct);
+    }
+
+    /// <summary>
+    /// 协议自带界面。Core 不引用 WPF，所以这里只约束生命周期，
+    /// 具体类型（UserControl）由 Shell 层判断。
+    /// 模块 manifest 里写 "view": "命名空间.类型名" 即可被宿主加载。
+    /// </summary>
+    public interface IProtocolView
+    {
+        /// <summary>宿主创建视图后调用一次，注入上下文与协议实例。</summary>
+        void Initialize(IContext ctx, IProtocol protocol);
     }
 
     /// <summary>协议基类：提供默认的 Probe / Rollback 实现，减少样板代码。</summary>

@@ -2,16 +2,17 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net6.0</TargetFramework>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
     <LangVersion>10.0</LangVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Aether.SelfTest</RootNamespace>
     <AssemblyName>Aether.SelfTest</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.3.0</Version>
     <Company>YG</Company>
     <Product>银狼 · 以太工坊</Product>
-    <Description>能力层自测：不依赖 UI，直接调 ExecutionEngine</Description>
+    <Description>能力层自测：不依赖 UI，直接调 ExecutionEngine；同时验证模块加载与协议视图</Description>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
 
@@ -20,6 +21,8 @@
     <ProjectReference Include="..\..\src\Aether.Capabilities\Aether.Capabilities.csproj" />
     <ProjectReference Include="..\..\src\Aether.Core\Aether.Core.csproj" />
     <ProjectReference Include="..\..\src\Aether.Protocols.Diagnostics\Aether.Protocols.Diagnostics.csproj" />
+    <!-- 编译期引用：自测要直接调 Catalog / ThumbService / BeautifyProtocol -->
+    <ProjectReference Include="..\..\src\Aether.Protocols.Beautify\Aether.Protocols.Beautify.csproj" />
   </ItemGroup>
 
 </Project>

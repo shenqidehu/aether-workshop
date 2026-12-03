@@ -187,40 +187,44 @@
 
                 <!-- 内容区 -->
                 <Grid Grid.Row="2" Margin="24,18,24,0">
-                    <!-- 正常：占位 -->
-                    <Border Style="{StaticResource Card}" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVis}}">
-                        <Grid>
-                            <Grid Visibility="{Binding HasError, Converter={StaticResource InverseBoolToVis}}">
-                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                    <TextBlock Text="◇" FontSize="52" HorizontalAlignment="Center"
-                                               Foreground="{StaticResource Brush.Purple}" Opacity="0.45" />
-                                    <TextBlock Text="协议 UI 尚未实现" FontSize="15" Margin="0,16,0,0"
-                                               HorizontalAlignment="Center"
-                                               Foreground="{StaticResource Brush.TextDim}" />
-                                    <TextBlock Text="{Binding SelectedId}" FontSize="12" Margin="0,8,0,0"
-                                               HorizontalAlignment="Center"
-                                               FontFamily="{StaticResource Font.Mono}"
-                                               Foreground="{StaticResource Brush.TextFaint}" />
-                                    <TextBlock Text="M1 阶段只交付骨架，功能页在 M3–M6 逐个补齐"
-                                               FontSize="12" Margin="0,20,0,0"
-                                               HorizontalAlignment="Center"
-                                               Foreground="{StaticResource Brush.TextFaint}" />
-                                </StackPanel>
-                            </Grid>
 
-                            <!-- 错误态 -->
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center"
-                                        Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="✕" FontSize="46" HorizontalAlignment="Center"
-                                           Foreground="{StaticResource Brush.Pink}" />
-                                <TextBlock Text="协议加载失败" FontSize="15" Margin="0,14,0,0"
-                                           HorizontalAlignment="Center"
-                                           Foreground="{StaticResource Brush.Pink}" />
-                                <TextBlock Text="{Binding SelectedErrorText}" FontSize="12" Margin="0,8,0,0"
-                                           HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="520"
-                                           Foreground="{StaticResource Brush.TextDim}" />
-                            </StackPanel>
-                        </Grid>
+                    <!-- 协议自带的界面（模块 manifest 的 view 字段） -->
+                    <ContentControl Content="{Binding CurrentView}"
+                                    Visibility="{Binding HasCustomView, Converter={StaticResource BoolToVis}}" />
+
+                    <!-- 待实现占位 -->
+                    <Border Style="{StaticResource Card}"
+                            Visibility="{Binding HasPlaceholder, Converter={StaticResource BoolToVis}}">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="◇" FontSize="52" HorizontalAlignment="Center"
+                                       Foreground="{StaticResource Brush.Purple}" Opacity="0.45" />
+                            <TextBlock Text="该协议还没有独立界面" FontSize="15" Margin="0,16,0,0"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{StaticResource Brush.TextDim}" />
+                            <TextBlock Text="{Binding SelectedId}" FontSize="12" Margin="0,8,0,0"
+                                       HorizontalAlignment="Center"
+                                       FontFamily="{StaticResource Font.Mono}"
+                                       Foreground="{StaticResource Brush.TextFaint}" />
+                            <TextBlock Text="仍可直接点右下角「执行」，按默认配置跑一遍"
+                                       FontSize="12" Margin="0,20,0,0"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{StaticResource Brush.TextFaint}" />
+                        </StackPanel>
+                    </Border>
+
+                    <!-- 错误态 -->
+                    <Border Style="{StaticResource Card}"
+                            Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                            <TextBlock Text="✕" FontSize="46" HorizontalAlignment="Center"
+                                       Foreground="{StaticResource Brush.Pink}" />
+                            <TextBlock Text="协议加载失败" FontSize="15" Margin="0,14,0,0"
+                                       HorizontalAlignment="Center"
+                                       Foreground="{StaticResource Brush.Pink}" />
+                            <TextBlock Text="{Binding SelectedErrorText}" FontSize="12" Margin="0,8,0,0"
+                                       HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="520"
+                                       Foreground="{StaticResource Brush.TextDim}" />
+                        </StackPanel>
                     </Border>
 
                     <!-- 无选择 -->

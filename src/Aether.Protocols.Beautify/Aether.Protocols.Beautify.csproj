@@ -1,0 +1,38 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Aether.Protocols.Beautify</RootNamespace>
+    <AssemblyName>Aether.Protocol.Beautify</AssemblyName>
+    <Version>0.3.0</Version>
+    <Company>YG</Company>
+    <Product>银狼 · 以太工坊</Product>
+    <Description>桌面美化协议 —— 壁纸切换 / 桌面图标替换 / 资源仓库浏览</Description>
+    <DebugType>embedded</DebugType>
+    <!-- 依赖 dll 由主程序目录提供，不复制 -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Aether.Core\Aether.Core.csproj" Private="false" />
+    <ProjectReference Include="..\Aether.Capabilities\Aether.Capabilities.csproj" Private="false" />
+    <ProjectReference Include="..\Aether.Foundation\Aether.Foundation.csproj" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="protocol.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- 直接输出到 modules\desktop-beautify\ -->
+  <PropertyGroup>
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\modules\desktop-beautify\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
+
+</Project>

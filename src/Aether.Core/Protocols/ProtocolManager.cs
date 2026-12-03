@@ -35,6 +35,97 @@ namespace Aether.Core.Protocols
             return p;
         }
 
+        public ProtocolManifest GetManifest(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            foreach (var m in _manifests)
+            {
+                if (string.Equals(m.Id, id, StringComparison.OrdinalIgnoreCase)) return m;
+            }
+            return null;
+        }
+
+        // ---------------------------------------------------------------- 视图
+
+        /// <summary>
+        /// 创建协议自带的界面对象。
+        /// 模块 manifest 里 "view" 写完整类型名，类型必须是 WPF UserControl。
+        /// Core 不引用 WPF，因此这里返回 object，由 Shell 层判断与承载。
+        /// 没有 view 字段、类型找不到、构造失败都返回 null（宿主显示占位页）。
+        /// </summary>
+        public object CreateView(string id, IContext ctx)
+        {
+            var m = GetManifest(id);
+            if (m == null || string.IsNullOrWhiteSpace(m.View)) return null;
+
+            var proto = Get(id);
+            if (proto == null) return null;
+
+            try
+            {
+                var type = proto.GetType().Assembly.GetType(m.View, false, false);
+                if (type == null)
+                {
+                    // 退化：在已加载程序集里按短名找一遍，方便模块改名后仍能工作
+                    type = FindTypeByShortName(proto.GetType().Assembly, m.View);
+                }
+                if (type == null)
+                {
+                    _log.Warn($"协议视图类型不存在：{id} -> {m.View}");
+                    m.LoadErrorText = "找不到视图类型：" + m.View;
+                    return null;
+                }
+
+                var view = Activator.CreateInstance(type);
+
+                if (view is IProtocolView pv)
+                {
+                    pv.Initialize(ctx, proto);
+                }
+
+                _log.Info($"已创建协议视图：{id} -> {type.FullName}");
+                return view;
+            }
+            catch (Exception ex)
+            {
+                _log.Error($"协议视图创建失败：{id} — {Flatten(ex)}", id, "view", ex);
+                return null;
+            }
+        }
+
+        /// <summary>把内层异常串起来，一行说清根因（反射和 XAML 加载经常套好几层）。</summary>
+        private static string Flatten(Exception ex)
+        {
+            var sb = new System.Text.StringBuilder();
+            var e = ex;
+            int depth = 0;
+            while (e != null && depth < 6)
+            {
+                if (sb.Length > 0) sb.Append(" <- ");
+                sb.Append(e.GetType().Name).Append(": ").Append(e.Message);
+                e = e.InnerException;
+                depth++;
+            }
+            return sb.ToString();
+        }
+
+        private static Type FindTypeByShortName(Assembly asm, string wanted)
+        {
+            try
+            {
+                var shortName = wanted.Contains(".")
+                    ? wanted.Substring(wanted.LastIndexOf('.') + 1)
+                    : wanted;
+
+                foreach (var t in asm.GetTypes())
+                {
+                    if (!t.IsAbstract && t.Name == shortName) return t;
+                }
+            }
+            catch { }
+            return null;
+        }
+
         // ---------------------------------------------------------------- 发现
 
         public void Discover()

@@ -24,12 +24,12 @@ poc/out/
 Thumbs.db
 desktop.ini
 
-# ---- 大文件（资源仓库单独管理）----
-resources/wallpapers/*.jpg
-resources/wallpapers/*.png
-!resources/wallpapers/.gitkeep
-resources/icons/*.png
-!resources/icons/.gitkeep
+# ---- 资源仓库 ----
+# wallpapers/ 与 icons/ 必须提交：它们是目标机运行时拉取的素材。
+# 单张素材控制在 200 KB 以内，教室网络拉一整套要够快。
+*.psd
+*.ai
+*.xcf
 
 # 实测证据保留
 !docs/*.log

@@ -11,7 +11,7 @@
   <img alt="ui" src="https://img.shields.io/badge/UI-WPF-A855F7?style=flat-square">
   <img alt="size" src="https://img.shields.io/badge/size-140.9%20MB-22D3EE?style=flat-square">
   <img alt="startup" src="https://img.shields.io/badge/startup-404%20ms-34D399?style=flat-square">
-  <img alt="status" src="https://img.shields.io/badge/M1-done-34D399?style=flat-square">
+  <img alt="status" src="https://img.shields.io/badge/M3-done-34D399?style=flat-square">
 </p>
 
 ---
@@ -67,10 +67,24 @@
 
 | 协议 | 做什么 | 状态 |
 |---|---|---|
-| **桌面美化** | 从 GitHub 仓库拉壁纸与图标，一键换壁纸；对桌面上每个 `.lnk` 单独换图标 | 待开发 |
+| **桌面美化** | 从 GitHub 仓库拉壁纸与图标，一键换壁纸；对桌面上每个 `.lnk` 单独换图标 | ✅ 可用 |
 | **一键优化** | 退出 360 全家桶；默认浏览器改为带自定义 profile 的 Firefox；视频文件默认用 VLC 打开 | 待开发 |
 | **资源下载** | 输入 GitHub 仓库或任意 URL，浏览并下载；内置多线程下载器；可被 Firefox 插件接管 | 待开发 |
 | **诊断中心** | 22 项环境体检、三层日志、崩溃捕获、一键生成诊断报告包 | 骨架已跑通 |
+
+### 桌面美化怎么用
+
+```
+打开「桌面美化」 → 挑壁纸 / 挑图标 → 点「应用」
+        ↓
+配置写进 D:\Tools\SWT\data\config\desktop-beautify.json
+        ↓
+重启被还原后 → 点工具箱右下角「执行」→ 3 秒恢复
+```
+
+壁纸与图标来自本仓库的 [`wallpapers/`](wallpapers/) 与 [`icons/`](icons/) 目录，
+由 [`tools/make-assets.ps1`](tools/make-assets.ps1) 程序化生成，随时可以替换成自己的素材。
+断网时自动降级到本地已下载的素材，不会卡住。
 
 ## 技术栈
 
@@ -132,13 +146,16 @@ publish/win-x64/
 P1/
 ├─ src/
 │  ├─ Aether.Foundation/          基础层：路径变量、JSON、结果类型、环境、提权
-│  ├─ Aether.Core/                应用层：协议管理、执行引擎、配置、日志
+│  ├─ Aether.Core/                应用层：协议管理、执行引擎、配置、日志、MVVM 基类
+│  ├─ Aether.Capabilities/        能力层：注册表 / 快捷方式 / 图标 / 壁纸 / 进程 / HTTP
 │  ├─ Aether.Shell/               WPF 主程序
+│  ├─ Aether.Protocols.Beautify/  桌面美化协议（含自绘 UI）
 │  └─ Aether.Protocols.Diagnostics/  诊断中心协议
 ├─ modules/                       协议目录（运行时扫描这里）
-├─ resources/                     资源仓库（壁纸 / 图标）
+├─ wallpapers/                    壁纸素材仓库（images/ + manifest.json）
+├─ icons/                         图标素材仓库（images/ + manifest.json）
 ├─ docs/                          设计文档
-├─ tools/                         构建、VM、环境检测脚本
+├─ tools/                         构建、VM、环境检测、素材生成脚本
 └─ poc/                           M0.5 可行性验证
 ```
 
@@ -174,6 +191,7 @@ modules/my-protocol/
 |---|---|
 | [docs/03-总体设计方案-v3.md](docs/03-总体设计方案-v3.md) | **主方案**：架构、扩展规范、四个功能设计、风险矩阵 |
 | [docs/04-PoC验证结论.md](docs/04-PoC验证结论.md) | Win7 SP1 x64 实测报告 |
+| [docs/05-M3-桌面美化.md](docs/05-M3-桌面美化.md) | 美化协议设计：仓库结构、配置格式、降级策略 |
 | [docs/README.md](docs/README.md) | 文档索引 |
 | [modules/README.md](modules/README.md) | 协议开发规范 |
 
@@ -184,8 +202,8 @@ modules/my-protocol/
 | M0 | 方案评审 | ✅ |
 | M0.5 | PoC 验证（.NET 6 SC + WPF 在 Win7 SP1 x64） | ✅ |
 | M1 | 骨架：Foundation + Core + WPF 壳 + 导航 + 主题 + 模块加载 + 日志 | ✅ |
-| M2 | 能力层：Http/Mirror、Registry、Shell(lnk)、Icon、Wallpaper、Process | ⏳ |
-| M3 | 桌面美化协议 | ⏳ |
+| M2 | 能力层：Http/Mirror、Registry、Shell(lnk)、Icon、Wallpaper、Process | ✅ |
+| M3 | 桌面美化协议：壁纸网格 / 图标替换 / 仓库拉取 / 断网降级 | ✅ |
 | M4 | 一键优化协议 | ⏳ |
 | M5 | 诊断中心完整版 | ⏳ |
 | M6 | 资源下载协议 | ⏳ |

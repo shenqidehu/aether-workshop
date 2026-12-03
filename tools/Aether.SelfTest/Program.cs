@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -9,6 +10,7 @@ using Aether.Core.Execution;
 using Aether.Core.Logging;
 using Aether.Core.Protocols;
 using Aether.Foundation;
+using Aether.Protocols.Beautify;
 using Aether.Protocols.Diagnostics;
 
 namespace Aether.SelfTest
@@ -23,9 +25,23 @@ namespace Aether.SelfTest
     /// </summary>
     internal static class Program
     {
-        private static async Task<int> Main(string[] args)
+        /// <summary>
+        /// 必须是同步入口 + [STAThread]。
+        /// C# 编译器给 async Main 生成的同步包装不继承 STAThread，
+        /// 结果就是 UserControl 一构造就抛"调用线程必须为 STA"。
+        /// </summary>
+        [STAThread]
+        private static int Main(string[] args)
+            => MainAsync(args).GetAwaiter().GetResult();
+
+        private static async Task<int> MainAsync(string[] args)
         {
             try { Console.OutputEncoding = Encoding.UTF8; } catch { }
+
+            // 模块扫描依赖 AppPaths.Modules。bin\Debug\ 下面没有 modules\，
+            // 所以要往上找到真正含 modules\ 的工具箱根，否则协议一个都加载不到。
+            var toolboxRoot = FindToolboxRoot();
+            if (toolboxRoot != null) AppPaths.SetRoot(toolboxRoot);
 
             Console.WriteLine("==================================================");
             Console.WriteLine("  银狼 · 以太工坊 —— 能力层自测");
@@ -162,6 +178,130 @@ namespace Aether.SelfTest
             Console.WriteLine($"---- 直接测试：{pass} 通过 / {fail} 失败 ----");
             Console.WriteLine();
 
+            // ---- 模块加载与协议视图（M3） ----
+            Console.WriteLine("---- 模块加载与协议视图 ----");
+            Console.WriteLine();
+
+            int modPass = 0, modFail = 0;
+
+            // WPF 的 Dispatcher 在构造 UserControl 时会往当前线程塞一个
+            // DispatcherSynchronizationContext。控制台程序没人 pump 它，
+            // 后面任何 await 都会被排进死队列。所以这里用完立刻还原。
+            var savedSyncCtx = SynchronizationContext.Current;
+            try
+            {
+                var pm = new ProtocolManager(log);
+                pm.Discover();
+
+                Report("Manifests", pm.Manifests.Count > 0, $"{pm.Manifests.Count} 个协议清单");
+                if (pm.Manifests.Count > 0) modPass++; else modFail++;
+
+                var bm = pm.GetManifest("desktop-beautify");
+                if (bm == null)
+                {
+                    Report("Beautify", false, "没找到 desktop-beautify 清单");
+                    modFail++;
+                }
+                else if (bm.LoadError)
+                {
+                    Report("Beautify", false, bm.LoadErrorText ?? "加载失败");
+                    modFail++;
+                }
+                else
+                {
+                    Report("Beautify", true, $"v{bm.Version}  entry={bm.Entry}  view={bm.View}");
+                    modPass++;
+                }
+
+                var view = pm.CreateView("desktop-beautify", ctx);
+                if (view == null)
+                {
+                    Report("View", false, "CreateView 返回 null（视图没建起来）");
+                    modFail++;
+                }
+                else
+                {
+                    var isUc = view is System.Windows.Controls.UserControl;
+                    Report("View", isUc, view.GetType().FullName);
+                    if (isUc) modPass++; else modFail++;
+                }
+
+                // 视图建完后协议对象必须可用
+                var bp = pm.Get("desktop-beautify");
+                Report("Protocol", bp != null,
+                       bp == null ? "协议实例为空" : bp.GetType().Name);
+                if (bp != null) modPass++; else modFail++;
+            }
+            catch (Exception ex)
+            {
+                Report("Modules", false, ex.Message);
+                modFail++;
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(savedSyncCtx);
+            }
+
+            Console.WriteLine();
+            Console.WriteLine($"---- 模块测试：{modPass} 通过 / {modFail} 失败 ----");
+            Console.WriteLine();
+
+            // ---- 美化协议本地链路（M3） ----
+            Console.WriteLine("---- 美化协议 ----");
+            Console.WriteLine();
+
+            int btyPass = 0, btyFail = 0;
+            try
+            {
+                var wpDir = Path.Combine(AppPaths.Root, "wallpapers");
+                var manifestPath = Path.Combine(wpDir, "manifest.json");
+
+                // 1. 仓库清单解析
+                var cat = Json.LoadFile<Catalog>(manifestPath);
+                var catOk = cat != null && cat.Items != null && cat.Items.Count > 0;
+                Report("Catalog", catOk,
+                       catOk ? $"{cat.Items.Count} 项壁纸，首项 {cat.Items[0].Id} {cat.Items[0].Name}"
+                             : "manifest.json 解析失败");
+                if (catOk) btyPass++; else btyFail++;
+
+                // 2. 缩略图（网格铺图依赖它，必须能在几百毫秒内出来）
+                if (catOk)
+                {
+                    var src = Path.Combine(wpDir, cat.Items[0].File.Replace('/', '\\'));
+                    var sw2 = System.Diagnostics.Stopwatch.StartNew();
+                    var thumb = ThumbService.GetOrCreate(src, 320);
+                    sw2.Stop();
+                    var thumbOk = thumb != null && File.Exists(thumb);
+                    Report("Thumb", thumbOk,
+                           thumbOk ? $"{new FileInfo(thumb).Length / 1024} KB，{sw2.ElapsedMilliseconds} ms"
+                                   : "缩略图生成失败：" + src);
+                    if (thumbOk) btyPass++; else btyFail++;
+                }
+
+                // 3. 计划生成（默认配置下应当是 壁纸 + 刷新 两步）
+                var bproto = new BeautifyProtocol();
+                var plan = await bproto.PlanAsync(ctx, CancellationToken.None);
+                var planOk = plan != null && plan.Count > 0;
+                var types = plan == null ? "" : string.Join(" → ", plan.Select(p => p.Type));
+                Report("Plan", planOk, planOk ? $"{plan.Count} 步：{types}" : "计划为空");
+                if (planOk) btyPass++; else btyFail++;
+
+                // 4. 探测
+                var bstate = await bproto.ProbeAsync(ctx, CancellationToken.None);
+                Report("Probe", bstate != null, bstate == null ? "探测返回 null"
+                       : $"{bstate.State} — {bstate.Summary}");
+                if (bstate != null) btyPass++; else btyFail++;
+            }
+            catch (Exception ex)
+            {
+                Report("Beautify", false, ex.GetType().Name + ": " + ex.Message);
+                btyFail++;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine($"---- 美化测试：{btyPass} 通过 / {btyFail} 失败 ----");
+            Console.WriteLine();
+
             // ---- 走完整执行流水线 ----
             Console.WriteLine("---- 执行诊断协议（Validate → Plan → Execute → Probe）----");
             Console.WriteLine();
@@ -192,7 +332,7 @@ namespace Aether.SelfTest
 
             Console.WriteLine();
             Console.WriteLine("==================================================");
-            var allOk = fail == 0 && report.FailCount == 0;
+            var allOk = fail == 0 && modFail == 0 && btyFail == 0 && report.FailCount == 0;
             Console.WriteLine(allOk ? "  全部通过" : "  有失败项，见上");
             Console.WriteLine("==================================================");
 
@@ -205,6 +345,23 @@ namespace Aether.SelfTest
         private static void Report(string name, bool ok, string detail)
         {
             Console.WriteLine($"  {(ok ? "✔" : "✘")} {name,-10} {detail}");
+        }
+
+        /// <summary>从 bin 目录往上找含 modules\ 的那一层，即真正的工具箱根。</summary>
+        private static string FindToolboxRoot()
+        {
+            try
+            {
+                var dir = new DirectoryInfo(AppContext.BaseDirectory);
+                for (int i = 0; i < 8 && dir != null; i++)
+                {
+                    if (Directory.Exists(Path.Combine(dir.FullName, "modules")))
+                        return dir.FullName;
+                    dir = dir.Parent;
+                }
+            }
+            catch { }
+            return null;
         }
 
         private static void MakeTestPng(string path, int size)

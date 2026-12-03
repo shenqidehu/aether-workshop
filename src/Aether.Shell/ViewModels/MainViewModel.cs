@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using Aether.Core.Logging;
+using Aether.Core.Mvvm;
 using Aether.Core.Protocols;
 using Aether.Foundation;
 
@@ -141,10 +142,70 @@ namespace Aether.Shell.ViewModels
                     OnPropertyChanged(nameof(SelectedId));
                     OnPropertyChanged(nameof(SelectedErrorText));
                     OnPropertyChanged(nameof(HasError));
+                    OnPropertyChanged(nameof(HasPlaceholder));
                     OnPropertyChanged(nameof(CanRun));
+                    (RunCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                    (DryRunCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                    LoadViewFor(value);
                     RefreshStateAsync();
                 }
             }
+        }
+
+        // ---------------------------------------------------------------- 协议视图
+
+        /// <summary>
+        /// 协议自带的界面缓存。
+        /// 切走再切回来复用同一个实例，避免重复构造与重复拉清单。
+        /// </summary>
+        private readonly Dictionary<string, object> _viewCache =
+            new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+
+        private object _currentView;
+        public object CurrentView
+        {
+            get => _currentView;
+            private set
+            {
+                if (SetProperty(ref _currentView, value))
+                {
+                    OnPropertyChanged(nameof(HasCustomView));
+                    OnPropertyChanged(nameof(HasPlaceholder));
+                }
+            }
+        }
+
+        public bool HasCustomView => _currentView != null;
+
+        /// <summary>有选中项、但协议没提供界面、也不是错误态 → 显示"待实现"占位。</summary>
+        public bool HasPlaceholder => HasSelection && !HasCustomView && !HasError;
+
+        private void LoadViewFor(NavItemViewModel item)
+        {
+            if (item == null || item.IsError)
+            {
+                CurrentView = null;
+                return;
+            }
+
+            if (_viewCache.TryGetValue(item.Id, out var cached))
+            {
+                CurrentView = cached;
+                return;
+            }
+
+            object view = null;
+            try
+            {
+                view = _host.Protocols.CreateView(item.Id, _host.Context);
+            }
+            catch (Exception ex)
+            {
+                _host.Log.Warn("创建协议视图失败：" + ex.Message, item.Id, "view");
+            }
+
+            if (view != null) _viewCache[item.Id] = view;
+            CurrentView = view;
         }
 
         public bool HasSelection => _selectedNav != null;
@@ -190,6 +251,9 @@ namespace Aether.Shell.ViewModels
                 {
                     OnPropertyChanged(nameof(CanRun));
                     OnPropertyChanged(nameof(BusyText));
+                    // Core 版 RelayCommand 不挂 CommandManager，需要显式刷新
+                    (RunCommand as RelayCommand)?.RaiseCanExecuteChanged();
+                    (DryRunCommand as RelayCommand)?.RaiseCanExecuteChanged();
                 }
             }
         }

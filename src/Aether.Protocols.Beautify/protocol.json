@@ -1,0 +1,28 @@
+{
+  "id": "desktop-beautify",
+  "name": "桌面美化",
+  "subtitle": "壁纸 · 图标 · 资源仓库",
+  "version": "0.3.0",
+  "author": "YG",
+  "icon": "◈",
+  "accent": "#A855F7",
+  "order": 10,
+  "type": "native",
+  "entry": "Aether.Protocol.Beautify.dll",
+  "view": "Aether.Protocols.Beautify.Views.BeautifyView",
+  "requires": {
+    "admin": false,
+    "minOs": "6.1",
+    "dotnet": "6.0",
+    "paths": []
+  },
+  "permissions": [
+    "fs.write.data",
+    "net.http",
+    "shell.shortcut",
+    "desktop.wallpaper"
+  ],
+  "config": {
+    "schema": ""
+  }
+}

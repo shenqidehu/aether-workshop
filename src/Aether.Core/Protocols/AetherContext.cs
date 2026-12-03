@@ -26,6 +26,7 @@ namespace Aether.Core.Protocols
         private WallpaperService _wallpaper;
         private ProcessService _processes;
         private HttpService _http;
+        private ILogSink _sink;
 
         public PathResolver Paths { get; }
         public ConfigStore Config { get; }
@@ -33,6 +34,9 @@ namespace Aether.Core.Protocols
         public bool IsElevated { get; }
         public string SessionId { get; set; } = string.Empty;
         public IRenderInfo Render { get; }
+
+        /// <summary>能力层与协议模块共用的日志出口。</summary>
+        public ILogSink LogSink => _sink ??= new LogSinkAdapter(_log);
 
         public AetherContext(PathResolver paths, ConfigStore config, LogService log, IRenderInfo render)
         {

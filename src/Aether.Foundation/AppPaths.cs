@@ -24,6 +24,17 @@ namespace Aether.Foundation
             }
         }
 
+        /// <summary>
+        /// 覆盖工具箱根目录。
+        /// 正常运行时是 exe 所在目录；自测工具和诊断场景下需要指向真正的部署根，
+        /// 否则 modules\ 会解析到 bin\Debug\ 里去。
+        /// </summary>
+        public static void SetRoot(string root)
+        {
+            if (string.IsNullOrWhiteSpace(root)) return;
+            _root = root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        }
+
         public static string Data       => Path.Combine(Root, "data");
         public static string Config     => Path.Combine(Data, "config");
         public static string Assets     => Path.Combine(Data, "assets");
