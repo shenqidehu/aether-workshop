@@ -1,0 +1,27 @@
+{
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v6.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v6.0": {
+      "Aether.Protocol.Diagnostics/0.1.0": {
+        "dependencies": {
+          "Aether.Core": "0.1.0",
+          "Aether.Foundation": "0.1.0"
+        },
+        "runtime": {
+          "Aether.Protocol.Diagnostics.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "Aether.Protocol.Diagnostics/0.1.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
+}

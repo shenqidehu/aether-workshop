@@ -1,0 +1,32 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <RootNamespace>Aether.Protocols.Diagnostics</RootNamespace>
+    <AssemblyName>Aether.Protocol.Diagnostics</AssemblyName>
+    <Version>0.1.0</Version>
+    <Company>YG</Company>
+    <Product>银狼 · 以太工坊</Product>
+    <Description>诊断中心协议 —— M1 骨架版，用于验证模块加载链路</Description>
+    <DebugType>embedded</DebugType>
+    <!-- 不复制依赖 dll：Aether.Core / Aether.Foundation 由主程序目录提供 -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Aether.Core\Aether.Core.csproj" Private="false" />
+    <ProjectReference Include="..\Aether.Foundation\Aether.Foundation.csproj" Private="false" />
+  </ItemGroup>
+
+  <!-- 直接输出到 modules\diagnostics\ -->
+  <PropertyGroup>
+    <OutputPath>$(MSBuildThisFileDirectory)..\..\modules\diagnostics\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+  </PropertyGroup>
+
+</Project>

@@ -1,0 +1,19 @@
+{
+  "id": "diagnostics",
+  "name": "诊断中心",
+  "subtitle": "环境体检 · 日志 · 诊断报告",
+  "version": "0.1.0",
+  "author": "YG",
+  "accent": "#22D3EE",
+  "order": 90,
+  "type": "native",
+  "entry": "Aether.Protocol.Diagnostics.dll",
+  "view": "",
+  "requires": {
+    "admin": false,
+    "minOs": "6.1",
+    "dotnet": "6.0",
+    "paths": []
+  },
+  "permissions": ["filesystem"]
+}
