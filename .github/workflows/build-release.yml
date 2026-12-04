@@ -141,6 +141,52 @@ jobs:
           )
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $lines -Encoding utf8
 
+      - name: 产物自检（解压 zip 验结构与版本）
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $zip    = '${{ steps.pkg.outputs.zip }}'
+          $name   = '${{ steps.pkg.outputs.name }}'
+          $expect = '${{ steps.ver.outputs.version }}'
+          $tmp    = Join-Path $env:RUNNER_TEMP 'zipcheck'
+
+          if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+          Expand-Archive -Path $zip -DestinationPath $tmp -Force
+
+          $root = Join-Path $tmp $name
+          if (-not (Test-Path $root)) { throw "zip 根下没有外层目录 $name —— 解压会散落一桌面" }
+
+          $exe = Join-Path $root 'SWToolbox.exe'
+          if (-not (Test-Path $exe)) { throw '解压后没有 SWToolbox.exe' }
+
+          $fv = (Get-Item $exe).VersionInfo
+          Write-Host "FileVersion : $($fv.FileVersion)"
+          Write-Host "ProductVer  : $($fv.ProductVersion)"
+          Write-Host "ProductName : $($fv.ProductName)"
+          if ($fv.ProductVersion -ne $expect) {
+            throw "产物 ProductVersion ($($fv.ProductVersion)) 与版本号 ($expect) 不一致"
+          }
+
+          foreach ($m in @('hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll',
+                           'PresentationFramework.dll', 'wpfgfx_cor3.dll')) {
+            if (-not (Test-Path (Join-Path $root $m))) { throw "zip 里缺少 $m" }
+          }
+
+          $mods = Get-ChildItem (Join-Path $root 'modules') -Directory -ErrorAction Stop
+          if ($mods.Count -lt 3) { throw "模块数不足：只有 $($mods.Count) 个" }
+          foreach ($m in $mods) {
+            if (-not (Test-Path (Join-Path $m.FullName 'protocol.json'))) { throw "模块 $($m.Name) 缺 protocol.json" }
+            $pv = (Get-Content (Join-Path $m.FullName 'protocol.json') -Raw | ConvertFrom-Json).version
+            Write-Host "  模块 $($m.Name)  v$pv"
+          }
+
+          if (Test-Path (Join-Path $root 'data')) { throw 'zip 里混进了 data/（运行态数据不随包分发）' }
+
+          $n = (Get-ChildItem $root -Recurse -File).Count
+          Write-Host "文件数: $n" -ForegroundColor Green
+          Write-Host '产物自检: 通过' -ForegroundColor Green
+
       - name: 上传构建产物
         uses: actions/upload-artifact@v4
         with:

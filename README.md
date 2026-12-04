@@ -16,7 +16,6 @@
 <p>
   <a href="https://github.com/shenqidehu/aether-workshop/actions/workflows/build-release.yml"><img alt="build" src="https://github.com/shenqidehu/aether-workshop/actions/workflows/build-release.yml/badge.svg"></a>
   <a href="https://github.com/shenqidehu/aether-workshop/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/shenqidehu/aether-workshop?style=flat-square&color=A855F7"></a>
-  <img alt="license" src="https://img.shields.io/badge/license-MIT-6D28D9?style=flat-square">
 </p>
 
 ---
