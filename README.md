@@ -9,8 +9,8 @@
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%207%20SP1%2B-0078D6?style=flat-square">
   <img alt="runtime" src="https://img.shields.io/badge/.NET-6.0.36%20self--contained-512BD4?style=flat-square">
   <img alt="ui" src="https://img.shields.io/badge/UI-WPF-A855F7?style=flat-square">
-  <img alt="size" src="https://img.shields.io/badge/size-140.9%20MB-22D3EE?style=flat-square">
-  <img alt="startup" src="https://img.shields.io/badge/startup-404%20ms-34D399?style=flat-square">
+  <img alt="size" src="https://img.shields.io/badge/size-141.7%20MB-22D3EE?style=flat-square">
+  <img alt="startup" src="https://img.shields.io/badge/startup-765%20ms-34D399?style=flat-square">
   <img alt="status" src="https://img.shields.io/badge/M4-done-34D399?style=flat-square">
 </p>
 <p>
