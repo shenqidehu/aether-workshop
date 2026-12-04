@@ -9,7 +9,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Aether.Shell</RootNamespace>
     <AssemblyName>SWToolbox</AssemblyName>
-    <Version>0.4.1</Version>
+    <Version>0.4.2</Version>
     <Company>YG</Company>
     <Product>银狼 · 以太工坊</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>

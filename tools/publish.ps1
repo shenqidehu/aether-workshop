@@ -6,31 +6,95 @@
 #    ❌ InvariantGlobalization=true  → WPF 字体缓存崩溃
 #    ❌ PublishTrimmed               → WPF 官方禁用，NETSDK1168
 #    ❌ PublishSingleFile            → 解压到 %TEMP%，还原环境每次冷启动重解压
+#
+# 本地与 GitHub Actions 共用同一份脚本，避免两条构建路径漂移。
+#
+#   .\tools\publish.ps1                          # 本地默认：publish\win-x64
+#   .\tools\publish.ps1 -Zip                      # 顺带产出 zip + sha256
+#   .\tools\publish.ps1 -SdkRoot C:\dotnet-sdk6   # 指定 SDK
+#   .\tools\publish.ps1 -Version 0.4.2 -Zip       # 覆盖版本号（CI 用 tag 驱动时）
 
 param(
-    [string]$Output = '',
-    [string]$Rid    = 'win-x64'
+    [string]$Output  = '',
+    [string]$Rid     = 'win-x64',
+    [string]$SdkRoot = '',
+    [string]$Version = '',
+    [switch]$Zip,
+    [switch]$NoSmokeCheck
 )
 
 $ErrorActionPreference = 'Stop'
 
 $Root    = Split-Path -Parent $PSScriptRoot
-$SdkRoot = 'D:\dotnet-sdk6'
-$Dotnet  = Join-Path $SdkRoot 'dotnet.exe'
 $Project = Join-Path $Root 'src\Aether.Shell\Aether.Shell.csproj'
 
 if (-not $Output) {
     $Output = Join-Path $Root "publish\$Rid"
 }
 
-if (-not (Test-Path $Dotnet)) {
-    throw "找不到 .NET 6 SDK: $Dotnet"
+# ---------------------------------------------------------------------------
+# 定位 dotnet —— 顺序：显式参数 → DOTNET_ROOT → 本地绿色 SDK → PATH
+# 本地开发机用 D:\dotnet-sdk6 的绿色包；GitHub Actions runner 走 PATH 里装的 SDK。
+# ---------------------------------------------------------------------------
+function Resolve-Dotnet {
+    param([string]$Explicit)
+
+    if ($Explicit) {
+        $exe = Join-Path $Explicit 'dotnet.exe'
+        if (Test-Path $exe) { return @{ Root = $Explicit; Exe = $exe } }
+        throw "指定的 SdkRoot 下找不到 dotnet.exe: $exe"
+    }
+
+    if ($env:DOTNET_ROOT) {
+        $exe = Join-Path $env:DOTNET_ROOT 'dotnet.exe'
+        if (Test-Path $exe) { return @{ Root = $env:DOTNET_ROOT; Exe = $exe } }
+    }
+
+    $local = 'D:\dotnet-sdk6'
+    if (Test-Path (Join-Path $local 'dotnet.exe')) {
+        return @{ Root = $local; Exe = (Join-Path $local 'dotnet.exe') }
+    }
+
+    $cmd = Get-Command dotnet -ErrorAction SilentlyContinue
+    if ($cmd) {
+        return @{ Root = (Split-Path -Parent $cmd.Source); Exe = $cmd.Source }
+    }
+
+    throw '找不到 .NET SDK。请用 -SdkRoot 指定，或把 dotnet 放进 PATH。'
 }
 
-$env:DOTNET_ROOT = $SdkRoot
-$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
-$env:DOTNET_NOLOGO = '1'
+$dotnet = Resolve-Dotnet -Explicit $SdkRoot
 
+$env:DOTNET_ROOT                = $dotnet.Root
+$env:DOTNET_CLI_TELEMETRY_OPTOUT = '1'
+$env:DOTNET_NOLOGO              = '1'
+$env:DOTNET_SKIP_FIRST_TIME_EXPERIENCE = '1'
+
+Write-Host "dotnet : $($dotnet.Exe)" -ForegroundColor DarkGray
+Write-Host ((& $dotnet.Exe --version) -join '') -ForegroundColor DarkGray
+
+# ---------------------------------------------------------------------------
+# 版本号
+# ---------------------------------------------------------------------------
+$declaredVersion = ([xml](Get-Content $Project -Raw)).Project.PropertyGroup.Version |
+    Where-Object { $_ } | Select-Object -First 1
+$declaredVersion = "$declaredVersion".Trim()
+
+$publishArgs = @()
+if ($Version) {
+    Write-Host "版本覆盖: csproj=$declaredVersion → 命令行=$Version" -ForegroundColor Yellow
+    $publishArgs += "-p:Version=$Version"
+    $publishArgs += "-p:FileVersion=$Version.0"
+    $publishArgs += "-p:AssemblyVersion=$Version.0"
+    $effectiveVersion = $Version
+} else {
+    $effectiveVersion = $declaredVersion
+}
+Write-Host "版本: $effectiveVersion" -ForegroundColor Cyan
+
+# ---------------------------------------------------------------------------
+# 清理 + 发布
+# ---------------------------------------------------------------------------
 if (Test-Path $Output) {
     Write-Host "清理旧产物: $Output"
     Remove-Item $Output -Recurse -Force
@@ -38,13 +102,14 @@ if (Test-Path $Output) {
 
 Write-Host "=== 发布 self-contained / ReadyToRun / $Rid ===" -ForegroundColor Cyan
 
-& $Dotnet publish $Project `
+& $dotnet.Exe publish $Project `
     -c Release `
     -r $Rid `
     --self-contained true `
     -p:PublishReadyToRun=true `
     -p:SatelliteResourceLanguages=zh-Hans `
     -p:DebugType=none `
+    @publishArgs `
     -o $Output
 
 if ($LASTEXITCODE -ne 0) {
@@ -63,10 +128,6 @@ if (Test-Path $Modules) {
     Copy-Item "$Modules\*" $destModules -Recurse -Force
 }
 
-# ---- 素材仓库（壁纸 / 图标）----
-# 目标机断网时靠本地已下载的素材工作，但首次使用需要能拉到；
-# 这里不打包素材，目标机直接从 GitHub 拉，避免发布体积膨胀。
-
 # ---- 统计 ----
 $files = Get-ChildItem $Output -Recurse -File
 $sum = ($files | Measure-Object Length -Sum).Sum
@@ -76,15 +137,72 @@ Write-Host "发布完成 -> $Output" -ForegroundColor Green
 Write-Host ("体积: {0:N1} MB / {1} 文件" -f ($sum / 1MB), $files.Count)
 
 # ---- 冒烟检查 ----
-$must = @('SWToolbox.exe', 'hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll',
-          'PresentationFramework.dll', 'wpfgfx_cor3.dll', 'Aether.Core.dll', 'Aether.Foundation.dll')
-$missing = @()
-foreach ($m in $must) {
-    if (-not (Test-Path (Join-Path $Output $m))) { $missing += $m }
+if (-not $NoSmokeCheck) {
+    $must = @('SWToolbox.exe', 'hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll',
+              'PresentationFramework.dll', 'wpfgfx_cor3.dll',
+              'Aether.Core.dll', 'Aether.Foundation.dll', 'modules\desktop-beautify\protocol.json')
+    $missing = @()
+    foreach ($m in $must) {
+        if (-not (Test-Path (Join-Path $Output $m))) { $missing += $m }
+    }
+
+    if ($missing.Count -gt 0) {
+        Write-Host ("缺少关键文件: " + ($missing -join ', ')) -ForegroundColor Red
+        exit 1
+    }
+    Write-Host '关键文件检查: 全部就位' -ForegroundColor Green
+
+    # data\ 绝不能进发布包 —— 那是目标机 D 盘上的运行态数据
+    if (Test-Path (Join-Path $Output 'data')) {
+        Write-Host '发布目录里混进了 data\，已删除（运行态数据不随包分发）' -ForegroundColor Yellow
+        Remove-Item (Join-Path $Output 'data') -Recurse -Force
+    }
 }
 
-if ($missing.Count -gt 0) {
-    Write-Host ("缺少关键文件: " + ($missing -join ', ')) -ForegroundColor Red
-    exit 1
+# ---------------------------------------------------------------------------
+# 打包：zip 内带一层外层目录，解压即得一个完整文件夹
+# ---------------------------------------------------------------------------
+if ($Zip) {
+    # win-x64 → win7-x64，与既有发布包命名保持一致
+    $ridLabel  = $Rid -replace '^win-', ''
+    $baseName  = "aether-workshop-v$effectiveVersion-win7-$ridLabel"
+    $publishDir = Join-Path $Root 'publish'
+    if (-not (Test-Path $publishDir)) { New-Item -ItemType Directory -Path $publishDir -Force | Out-Null }
+
+    $zipPath = Join-Path $publishDir "$baseName.zip"
+    if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
+
+    Add-Type -AssemblyName System.IO.Compression
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+    Write-Host "=== 打包 $zipPath ===" -ForegroundColor Cyan
+    $archive = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $outPrefix = (Resolve-Path $Output).Path.TrimEnd('\')
+        foreach ($f in (Get-ChildItem $Output -Recurse -File)) {
+            $rel = $f.FullName.Substring($outPrefix.Length).TrimStart('\')
+            $entry = $baseName + '/' + ($rel -replace '\\', '/')
+            $e = $archive.CreateEntry($entry, [System.IO.Compression.CompressionLevel]::Optimal)
+            $e.LastWriteTime = $f.LastWriteTime
+            $in = [System.IO.File]::OpenRead($f.FullName)
+            try {
+                $os = $e.Open()
+                try { $in.CopyTo($os, 81920) } finally { $os.Dispose() }
+            } finally { $in.Dispose() }
+        }
+    } finally {
+        $archive.Dispose()
+    }
+
+    $zipInfo  = Get-Item $zipPath
+    $hash     = (Get-FileHash $zipPath -Algorithm SHA256).Hash
+    $shaPath  = "$zipPath.sha256"
+    [System.IO.File]::WriteAllText($shaPath, "$hash  $baseName.zip`r`n", (New-Object System.Text.UTF8Encoding($false)))
+
+    Write-Host ("打包完成: {0:N2} MB" -f ($zipInfo.Length / 1MB)) -ForegroundColor Green
+    Write-Host "SHA256 : $hash"
+    Write-Host "校验文件: $shaPath"
+
+    Write-Host "RELEASE_ZIP=$zipPath"
+    Write-Host "RELEASE_SHA256=$hash"
 }
-Write-Host '关键文件检查: 全部就位' -ForegroundColor Green

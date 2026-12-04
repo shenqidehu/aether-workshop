@@ -128,6 +128,20 @@ namespace Aether.Shell.ViewModels
         public string EnvLine1 { get; private set; } = string.Empty;
         public string EnvLine2 { get; private set; } = string.Empty;
 
+        /// <summary>
+        /// 左下角构建标识。版本号取自程序集（csproj 的 &lt;Version&gt;），
+        /// 不在 XAML 里写死，避免发版时两处不同步。
+        /// </summary>
+        public string BuildStamp
+        {
+            get
+            {
+                var v = typeof(MainViewModel).Assembly.GetName().Version;
+                var s = v == null ? "0.0.0" : $"{v.Major}.{v.Minor}.{v.Build}";
+                return $"构建 v{s}";
+            }
+        }
+
         private NavItemViewModel _selectedNav;
         public NavItemViewModel SelectedNav
         {

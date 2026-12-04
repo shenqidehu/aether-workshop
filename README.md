@@ -11,7 +11,12 @@
   <img alt="ui" src="https://img.shields.io/badge/UI-WPF-A855F7?style=flat-square">
   <img alt="size" src="https://img.shields.io/badge/size-140.9%20MB-22D3EE?style=flat-square">
   <img alt="startup" src="https://img.shields.io/badge/startup-404%20ms-34D399?style=flat-square">
-  <img alt="status" src="https://img.shields.io/badge/M3-done-34D399?style=flat-square">
+  <img alt="status" src="https://img.shields.io/badge/M4-done-34D399?style=flat-square">
+</p>
+<p>
+  <a href="https://github.com/shenqidehu/aether-workshop/actions/workflows/build-release.yml"><img alt="build" src="https://github.com/shenqidehu/aether-workshop/actions/workflows/build-release.yml/badge.svg"></a>
+  <a href="https://github.com/shenqidehu/aether-workshop/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/shenqidehu/aether-workshop?style=flat-square&color=A855F7"></a>
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-6D28D9?style=flat-square">
 </p>
 
 ---
@@ -122,7 +127,7 @@
 
 ## 快速开始
 
-需要 .NET 6 SDK。本机用的是绿色版，解压在 `D:\dotnet-sdk6`。
+需要 .NET 6 SDK。本机用的是绿色版，解压在 `D:\dotnet-sdk6`；CI 用 `actions/setup-dotnet` 装的 6.0.x。根目录 `global.json` 把 SDK 锁在 6.0.1xx+，防止误用更新的大版本编出 Win7 跑不了的产物。
 
 ```powershell
 # Debug 构建
@@ -130,7 +135,21 @@
 
 # Release + self-contained（产出可直接拷到 Win7 的目录）
 .\tools\publish.ps1
+
+# 顺带打 zip + sha256（发版用，CI 走的就是这条）
+.\tools\publish.ps1 -Output publish\win-x64 -Zip
 ```
+
+脚本参数：
+
+| 参数 | 作用 |
+|---|---|
+| `-Output` | 输出目录，默认 `publish\win-x64` |
+| `-Rid` | 目标 RID，默认 `win-x64` |
+| `-SdkRoot` | 指定 SDK 目录。不传时按 `DOTNET_ROOT` → `D:\dotnet-sdk6` → `PATH` 顺序探测 |
+| `-Version` | 覆盖版本号（本地临时验证用；正式发版改 csproj） |
+| `-Zip` | 产出 `publish\aether-workshop-v<版本>-win7-x64.zip` 与 `.sha256` |
+| `-NoSmokeCheck` | 跳过关键文件检查 |
 
 发布产物结构：
 
@@ -139,7 +158,7 @@ publish/win-x64/
 ├─ SWToolbox.exe            启动器
 ├─ Aether.Core.dll          应用层
 ├─ Aether.Foundation.dll    基础层
-├─ Aether.Shell.dll         主程序
+├─ SWToolbox.dll            主程序（AssemblyName 即 exe 名）
 ├─ hostfxr.dll              ┐
 ├─ hostpolicy.dll           │ .NET 6 运行时
 ├─ coreclr.dll              │ （约 60 个文件）
@@ -150,22 +169,78 @@ publish/win-x64/
 
 整份目录拷到目标机的 `D:\Tools\SWT\` 即可运行，不需要装任何东西。
 
+`-Zip` 产出的压缩包内部带一层 `aether-workshop-v<版本>-win7-x64/` 目录，解压即得一个可直接拷走的完整文件夹，不会散落一桌面。
+
+## 自动发布（GitHub Actions）
+
+编译和发版全部交给 CI，本地只负责验证。工作流：`.github/workflows/build-release.yml`。
+
+### 触发规则
+
+| 事件 | 行为 |
+|---|---|
+| push `main` | 编译 → 产物存档 30 天（**不发版**） |
+| push tag `v*` | 校验版本一致性 → 编译 → 打 zip → 建 GitHub Release |
+| pull_request → `main` | 编译（不发版） |
+| 手动 dispatch | 编译；勾上 `release` 才发版 |
+
+### 发版三步
+
+```powershell
+# 1. 改版本（唯一真源）
+#    src/Aether.Shell/Aether.Shell.csproj → <Version>0.4.3</Version>
+#    左下角 "构建 vX.Y.Z" 从程序集读取，不需要再动 XAML
+
+# 2. 提交并推送
+git add -A
+git commit -m "release: v0.4.3 —— ..."
+git push origin main
+
+# 3. 打 tag 触发发布
+git tag v0.4.3
+git push origin v0.4.3
+```
+
+tag 与 csproj 版本不一致时 CI 直接 fail 并说明差在哪，不会产出号不对的包。
+
+### 流水线做了什么
+
+1. `windows-2022` + `actions/setup-dotnet` 装 .NET 6.0.x
+2. 缓存 NuGet（含 self-contained 的 runtime pack，二次构建约省 2 分钟）
+3. `tools/publish.ps1 -Output publish/win-x64 -Zip` —— 与本地**同一份**脚本
+4. 冒烟检查 `coreclr.dll` / `hostfxr.dll` / `hostpolicy.dll` / `PresentationFramework.dll` 是否就位
+5. zip + SHA256 → `upload-artifact`（保留 30 天）
+6. tag 事件下 `gh release create --generate-notes`，资产名与校验值写进构建摘要
+
+### 为什么不在本地打包装箱
+
+- self-contained + ReadyToRun 产物 141.7 MB，不来回上传
+- CI 环境干净，能回答"别人拿到源码能不能编出一样的东西"
+- 三条禁令写在脚本里，CI 上没有人手滑加 `PublishTrimmed`
+
+### AtomGit 侧
+
+AtomGit 没有与 GitHub Actions 兼容的 CI，那边只做代码镜像；Actions 与 Release 徽章只对 GitHub 仓库生效。
+
 ## 目录结构
 
 ```
 P1/
+├─ .github/workflows/              CI：自动编译 + 发版
+├─ global.json                     SDK 锁 6.0.x（防误用新版编出 Win7 跑不了的产物）
 ├─ src/
 │  ├─ Aether.Foundation/          基础层：路径变量、JSON、结果类型、环境、提权
 │  ├─ Aether.Core/                应用层：协议管理、执行引擎、配置、日志、MVVM 基类
 │  ├─ Aether.Capabilities/        能力层：注册表 / 快捷方式 / 图标 / 壁纸 / 进程 / HTTP
 │  ├─ Aether.Shell/               WPF 主程序
 │  ├─ Aether.Protocols.Beautify/  桌面美化协议（含自绘 UI）
+│  ├─ Aether.Protocols.Optimize/  一键优化协议
 │  └─ Aether.Protocols.Diagnostics/  诊断中心协议
 ├─ modules/                       协议目录（运行时扫描这里）
 ├─ wallpapers/                    壁纸素材仓库（images/ + manifest.json）
 ├─ icons/                         图标素材仓库（images/ + manifest.json）
 ├─ docs/                          设计文档
-├─ tools/                         构建、VM、环境检测、素材生成脚本
+├─ tools/                         构建、发布、VM、环境检测、素材生成脚本
 └─ poc/                           M0.5 可行性验证
 ```
 

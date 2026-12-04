@@ -149,8 +149,10 @@
                     <!-- 底部 -->
                     <StackPanel Grid.Row="2" Margin="22,12,16,18">
                         <Border Style="{StaticResource HLine}" Margin="0,0,0,12" />
-                        <TextBlock Text="构建 v0.4.1 · M4 一键优化"
-                                   FontSize="11" Foreground="{StaticResource Brush.TextFaint}" />
+                        <!-- 版本号来自程序集（MainViewModel.BuildStamp），不写死 -->
+                        <TextBlock FontSize="11" Foreground="{StaticResource Brush.TextFaint}">
+                            <Run Text="{Binding BuildStamp, Mode=OneWay}" /><Run Text=" · M4 一键优化" />
+                        </TextBlock>
                     </StackPanel>
                 </Grid>
             </Border>
