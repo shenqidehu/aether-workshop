@@ -36,7 +36,7 @@ modules/my-protocol/
     "paths": []
   },
 
-  "permissions": ["filesystem", "registry"]
+  "permissions": ["fs.write.data", "registry.write.hkcu"]
 }
 ```
 
@@ -45,11 +45,26 @@ modules/my-protocol/
 | `id` | ✅ | 唯一标识，kebab-case，同时是配置文件名 |
 | `name` | ✅ | 显示名 |
 | `order` | | 导航排序，小的在前 |
-| `type` | ✅ | `native`（C# dll）或 `declarative`（JSON 指令，M2 实现） |
+| `type` | ✅ | `native`（C# dll）。`declarative`（纯 JSON 指令）**尚未实现**，写这种类型会被标红，见 [docs/09](../docs/09-扩展能力总览与扩展方案.md) |
 | `entry` | native 必填 | dll 文件名，与本目录同级 |
 | `view` | | UserControl 的完整类型名，留空则显示占位页 |
 | `accent` | | 主题强调色 |
-| `permissions` | | UI 上明示该协议会碰什么 |
+| `permissions` | | 声明该协议会碰什么。**当前只作声明，不校验**（校验在 v0.5.1 落地） |
+| `requires` | | `admin` / `minOs` / `dotnet` / `paths`。**当前只作声明，不预检** |
+
+权限词表（与三个现有协议的 manifest 一致）：
+
+| 权限 | 覆盖 |
+|---|---|
+| `fs.write.data` | 只写 `${DATA}` 下的配置/缓存/日志 |
+| `fs.write.system` | 任意路径写（安装类协议才要） |
+| `registry.write.hkcu` | HKCU 写 |
+| `registry.write.hklm` | HKLM 写，需管理员 |
+| `process.kill` | 结束进程 |
+| `shell.shortcut` | 创建/改 `.lnk` |
+| `shell.assoc` | 改文件关联 |
+| `desktop.wallpaper` | 换壁纸 |
+| `net.http` | 出网 |
 
 ## 实现 IProtocol
 
@@ -149,6 +164,14 @@ namespace MyNamespace
 | `ctx.Processes` | `Find/Kill`（四级降级：Kill → taskkill /t → sc stop → 引导） |
 | `ctx.Http` | `GetStringAsync/GetBytesAsync/DownloadAsync`，自动走镜像链 + 断点续传 + SHA256 校验 |
 
+**还没接进 `IContext` 的三个能力**（`Aether.Capabilities` 里有实现，协议层拿不到）：
+
+| 能力 | 位置 | 什么时候接 |
+|---|---|---|
+| `ArchiveService` | `Archive/ArchiveService.cs`（`ExtractZip` / `ListEntries` / `CreateZip`） | v0.5.0，声明式轨道要用 |
+| `CryptoService` | `Crypto/CryptoService.cs`（`Sha256File` / `VerifyFile`） | 同上 |
+| `MirrorService` | `Http/MirrorService.cs`（`ResolveCandidates` / `ToJsdelivr`） | 同上。现在只能通过 `ctx.Http.Mirror` 间接拿到 |
+
 ## 带 UI 的协议
 
 协议可以自带 WPF 界面。`protocol.json` 里填 `view`：
@@ -211,12 +234,15 @@ MVVM 基类在 `Aether.Core.Mvvm`（`ViewModelBase` / `RelayCommand`），Core �
 
 ## 当前状态
 
-| 协议 | 状态 |
-|---|---|
-| `desktop-beautify` 桌面美化 | ✅ M3 完成，带自绘界面 |
-| `diagnostics` 诊断中心 | 🔧 骨架可用（5 步流水线），M5 补完整版 |
-| `oneclick-optimize` 一键优化 | ⏳ M4 |
-| `downloader` 资源下载 | ⏳ M6 |
+| 协议 | id | 版本 | 状态 |
+|---|---|---|---|
+| 桌面美化 | `desktop-beautify` | 0.3.1 | ✅ 带自绘界面，素材仓库 + 缩略图 + 原子写盘 |
+| 一键优化 | `one-click-optimize` | 0.4.0 | ✅ 五步，360 四级降级已实测 |
+| 诊断中心 | `diagnostics` | 0.1.0 | 🔧 骨架可用（5 步流水线），无独立视图，M5 补完整版 |
+| 资源下载 | `downloader` | — | ⏳ M6，依赖 [docs/09](../docs/09-扩展能力总览与扩展方案.md) §3.2 的 `IContext` 补全 |
 
 现成参考实现看 `src/Aether.Protocols.Beautify/`：
 壁纸网格、逐 `.lnk` 换图标、断网三级降级、协议视图宿主、缩略图缓存全在里面。
+
+想扩什么、现在扩不了什么、按什么顺序补，见
+[docs/09-扩展能力总览与扩展方案.md](../docs/09-扩展能力总览与扩展方案.md)。

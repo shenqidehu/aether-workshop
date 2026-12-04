@@ -253,7 +253,7 @@ P1/
 
 ## 加一个协议
 
-不需要改主程序一行代码。
+不需要改主程序一行代码。当前只支持 **native（C# DLL）** 一种形态。
 
 ```
 modules/my-protocol/
@@ -273,7 +273,7 @@ modules/my-protocol/
 
 生命周期：`Validate → Plan → Execute × N → Probe → 可选 Rollback`。
 
-完整规范和示例代码见 [modules/README.md](modules/README.md)。
+完整规范见 [modules/README.md](modules/README.md)；扩展能力的现状盘点、缺口清单和四阶段方案见 [docs/09-扩展能力总览与扩展方案.md](docs/09-扩展能力总览与扩展方案.md)。
 
 ## 文档
 
@@ -282,6 +282,7 @@ modules/my-protocol/
 | [docs/03-总体设计方案-v3.md](docs/03-总体设计方案-v3.md) | **主方案**：架构、扩展规范、四个功能设计、风险矩阵 |
 | [docs/04-PoC验证结论.md](docs/04-PoC验证结论.md) | Win7 SP1 x64 实测报告 |
 | [docs/05-M3-桌面美化.md](docs/05-M3-桌面美化.md) | 美化协议设计：仓库结构、配置格式、降级策略 |
+| [docs/09-扩展能力总览与扩展方案.md](docs/09-扩展能力总览与扩展方案.md) | 扩展能力盘点、11 条缺口、四阶段扩展方案 |
 | [docs/README.md](docs/README.md) | 文档索引 |
 | [modules/README.md](modules/README.md) | 协议开发规范 |
 
