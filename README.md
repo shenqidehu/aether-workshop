@@ -17,6 +17,12 @@
   <a href="https://github.com/shenqidehu/aether-workshop/actions/workflows/build-release.yml"><img alt="build" src="https://github.com/shenqidehu/aether-workshop/actions/workflows/build-release.yml/badge.svg"></a>
   <a href="https://github.com/shenqidehu/aether-workshop/releases/latest"><img alt="release" src="https://img.shields.io/github/v/release/shenqidehu/aether-workshop?style=flat-square&color=A855F7"></a>
 </p>
+<p>
+  <a href="https://github.com/shenqidehu/aether-workshop"><img alt="GitHub" src="https://img.shields.io/badge/GitHub-shenqidehu%2Faether--workshop-181717?style=flat-square&logo=github&logoColor=white"></a>
+  <a href="https://atomgit.com/shenqidehu/aether-workshop"><img alt="AtomGit" src="https://img.shields.io/badge/AtomGit-shenqidehu%2Faether--workshop-6D28D9?style=flat-square"></a>
+</p>
+
+> **主仓** [GitHub](https://github.com/shenqidehu/aether-workshop) · **镜像** [AtomGit](https://atomgit.com/shenqidehu/aether-workshop) · **下载** [Releases](https://github.com/shenqidehu/aether-workshop/releases/latest)
 
 ---
 
@@ -288,7 +294,7 @@ modules/my-protocol/
 | M1 | 骨架：Foundation + Core + WPF 壳 + 导航 + 主题 + 模块加载 + 日志 | ✅ |
 | M2 | 能力层：Http/Mirror、Registry、Shell(lnk)、Icon、Wallpaper、Process | ✅ |
 | M3 | 桌面美化协议：壁纸网格 / 图标替换 / 仓库拉取 / 断网降级 | ✅ |
-| M4 | 一键优化协议 | ⏳ |
+| M4 | 一键优化协议 | ✅ |
 | M5 | 诊断中心完整版 | ⏳ |
 | M6 | 资源下载协议 | ⏳ |
 | M7 | Firefox 联动 | ⏳ |
@@ -302,6 +308,21 @@ modules/my-protocol/
 | 典型配置 | i3/i5 四代 + Intel 核显 + 4 GB + 1080p + 红外触摸 |
 | 还原软件 | C 盘还原 / D 盘不还原 |
 | 开发机 | Windows 11 + VMware Workstation 17 |
+
+## 仓库地址
+
+| 平台 | 地址 | 职责 |
+|---|---|---|
+| **GitHub**（主仓） | <https://github.com/shenqidehu/aether-workshop> | 源码唯一真源、Actions 自动编译、Release 安装包 |
+| AtomGit（镜像） | <https://atomgit.com/shenqidehu/aether-workshop> | 国内网络下读代码、clone 更快的只读镜像 |
+
+安装包只有 GitHub 有：
+
+```text
+https://github.com/shenqidehu/aether-workshop/releases/latest
+```
+
+AtomGit 没有与 GitHub Actions 兼容的 CI 引擎，也没有等价的 Releases 模块——那边的 tag 只用于代码同步，不发包。
 
 ## 许可
 
