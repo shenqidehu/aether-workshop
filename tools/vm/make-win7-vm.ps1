@@ -1,4 +1,4 @@
-# 银狼以太工坊 —— Win7 测试 VM 创建脚本（双光驱方案）
+﻿# 银狼以太工坊 —— Win7 测试 VM 创建脚本（双光驱方案）
 # 主光驱: 原始 Win7 SP1 x64 ISO（可引导）
 # 副光驱: answer.iso（含 Autounattend.xml + VMware Tools）
 param(

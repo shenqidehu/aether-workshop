@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -37,16 +37,17 @@
        Catalog 测试就会莫名其妙挂掉，且报错信息（manifest.json 解析失败）
        完全指不到真因。v0.6 把素材归并到 assets/ 时顺手补上这条规则。
 
-       目标目录名保持 wallpapers/ icons/ 不变，测试代码的路径假设不用改。
+       目标路径保持仓库布局 assets/wallpapers 与 assets/icons，
+       这样 AppPaths.Root 无论是「仓库根」还是「bin 输出目录」都能读到同一份素材。
        ================================================================== -->
   <ItemGroup>
     <None Include="..\..\assets\wallpapers\**\*.*">
-      <Link>wallpapers\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <Link>assets\wallpapers\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Visible>false</Visible>
     </None>
     <None Include="..\..\assets\icons\**\*.*">
-      <Link>icons\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <Link>assets\icons\%(RecursiveDir)%(Filename)%(Extension)</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Visible>false</Visible>
     </None>

@@ -41,3 +41,12 @@ __pycache__/
 *.pyc
 docs/vm-live-*.png
 docs/vm-cap-*.png
+
+# ---- 模块构建产物（由 build 生成，不入库）----
+# modules/<id>/ 是协议项目的输出目录，dll 每次构建都会重写。
+# 入库只会让 git status 永远有噪音，且二进制进历史会让仓库膨胀。
+# 分发走 Releases 的 zip（publish.ps1 会重新构建并打包），不依赖仓库里的 dll。
+# 声明式模块（starter-kit）没有 dll，它的 protocol.json / actions.json 仍要入库。
+modules/**/*.dll
+modules/**/*.deps.json
+modules/**/*.pdb
