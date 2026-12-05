@@ -1,0 +1,63 @@
+﻿<Project>
+
+  <!--
+    协议模块通用约定。用法：模块 csproj 顶部加一行
+
+        <Import Project="..\..\src\Aether.Sdk\Aether.Sdk.props" />
+
+    之后就不必再逐个引用 Foundation / Capabilities / Core —— 一条 ProjectReference
+    由 Sdk 带到全部依赖。
+  -->
+
+  <PropertyGroup>
+    <!-- 模块统一用 C# 10 语法（.NET 6 自带编译器支持） -->
+    <LangVersion>10.0</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Company>YG</Company>
+    <Product>银狼 · 以太工坊</Product>
+
+    <!-- 带 WPF 视图的模块请在 csproj 里自行覆盖这两个属性：
+         <TargetFramework>net6.0-windows</TargetFramework>
+         <UseWPF>true</UseWPF>
+         纯逻辑模块保持 net6.0 即可。 -->
+    <TargetFramework Condition="'$(TargetFramework)' == ''">net6.0</TargetFramework>
+
+    <AetherSdkDir Condition="'$(AetherSdkDir)' == ''">$(MSBuildThisFileDirectory)</AetherSdkDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      一次引用拿到 Core / Capabilities / Foundation 及其传递依赖。
+      Private="false" 很关键：这些 dll 由主程序目录提供，
+      不往模块目录里复制一份 —— 否则模块目录会长出 4 个宿主已有的 dll，
+      版本还可能与宿主不一致，运行期加载哪一份完全看探测顺序。
+    -->
+    <ProjectReference Include="$(AetherSdkDir)Aether.Sdk.csproj" Private="false" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <!-- NuGet 依赖也不往模块目录复制 -->
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+  </PropertyGroup>
+
+  <!--
+    ProjectReference 的 Private="false" 只对第一层生效，传递依赖仍会进入
+    ReferenceCopyLocalPaths。模块目录里出现宿主已有的 dll 是真麻烦：
+    体积变大、版本可能与宿主不一致、运行期加载哪一份看探测顺序。
+    所以这里统一剔除，模块目录只留模块自己的 dll。
+  -->
+  <Target Name="AetherSdk_StripHostAssemblies" AfterTargets="ResolveReferences">
+    <ItemGroup>
+      <ReferenceCopyLocalPaths Remove="@(ReferenceCopyLocalPaths)"
+          Condition="'%(Filename)' == 'Aether.Core'
+                  Or '%(Filename)' == 'Aether.Capabilities'
+                  Or '%(Filename)' == 'Aether.Foundation'
+                  Or '%(Filename)' == 'Aether.Sdk'
+                  Or '%(Filename)' == 'Aether.Protocols.Beautify'
+                  Or '%(Filename)' == 'Aether.Protocols.Optimize'
+                  Or '%(Filename)' == 'Aether.Protocols.Diagnostics'" />
+    </ItemGroup>
+  </Target>
+
+</Project>

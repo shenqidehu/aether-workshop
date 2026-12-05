@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "actions": [
+    {
+      "id": "prep",
+      "type": "fs.ensureDir",
+      "desc": "准备壁纸缓存目录",
+      "args": {
+        "path": "${CACHE}\\wallpaper"
+      }
+    },
+    {
+      "id": "fetch",
+      "type": "http.get",
+      "desc": "下载默认壁纸（断网时跳过）",
+      "optional": true,
+      "args": {
+        "url": "${repo.raw}/wallpapers/images/wp-01.jpg",
+        "to": "${CACHE}\\wallpaper\\wp-01.jpg",
+        "retries": 2
+      }
+    },
+    {
+      "id": "wallpaper",
+      "type": "shell.wallpaper",
+      "desc": "设为桌面壁纸",
+      "when": "file.exists('${CACHE}\\wallpaper\\wp-01.jpg')",
+      "args": {
+        "path": "${CACHE}\\wallpaper\\wp-01.jpg",
+        "style": "fill"
+      }
+    },
+    {
+      "id": "shortcut",
+      "type": "shell.lnk.create",
+      "desc": "桌面放一个工具箱快捷方式",
+      "optional": true,
+      "when": "file.exists('${TOOLBOX}\\SWToolbox.exe')",
+      "args": {
+        "lnk": "${DESKTOP}\\银狼以太工坊.lnk",
+        "target": "${TOOLBOX}\\SWToolbox.exe",
+        "workDir": "${TOOLBOX}",
+        "description": "银狼 · 以太工坊"
+      }
+    },
+    {
+      "id": "notify",
+      "type": "shell.notify",
+      "desc": "刷新桌面显示",
+      "args": {
+        "scope": "assoc"
+      }
+    },
+    {
+      "id": "snapshot",
+      "type": "diag.snapshot",
+      "desc": "记录一份环境快照备查",
+      "optional": true,
+      "args": {}
+    }
+  ]
+}

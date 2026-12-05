@@ -1,0 +1,28 @@
+{
+  "id": "starter-kit",
+  "name": "开箱配置",
+  "subtitle": "壁纸 · 桌面快捷方式 · 环境快照",
+  "version": "0.1.0",
+  "author": "YG",
+  "icon": "◇",
+  "accent": "#F472B6",
+  "order": 30,
+  "type": "declarative",
+  "actions": "actions.json",
+  "probeWhen": "file.exists('${CACHE}\\wallpaper\\wp-01.jpg')",
+  "requires": {
+    "admin": false,
+    "minOs": "6.1",
+    "dotnet": "6.0",
+    "paths": []
+  },
+  "permissions": [
+    "fs.write.data",
+    "net.http",
+    "desktop.wallpaper",
+    "shell.shortcut"
+  ],
+  "config": {
+    "schema": ""
+  }
+}

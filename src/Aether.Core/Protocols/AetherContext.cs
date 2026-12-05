@@ -1,6 +1,10 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
+using Aether.Capabilities.Archive;
+using Aether.Capabilities.Crypto;
 using Aether.Capabilities.Http;
 using Aether.Capabilities.Icon;
+using Aether.Capabilities.Image;
 using Aether.Capabilities.Process;
 using Aether.Capabilities.Registry;
 using Aether.Capabilities.Shell;
@@ -26,6 +30,10 @@ namespace Aether.Core.Protocols
         private WallpaperService _wallpaper;
         private ProcessService _processes;
         private HttpService _http;
+        private ArchiveService _archive;
+        private CryptoService _crypto;
+        private ImageService _image;
+        private MirrorService _mirror;
         private ILogSink _sink;
 
         public PathResolver Paths { get; }
@@ -99,13 +107,93 @@ namespace Aether.Core.Protocols
             get
             {
                 if (_http != null) return _http;
-                lock (_lock) { return _http ??= new HttpService(new LogSinkAdapter(_log)); }
+                lock (_lock)
+                {
+                    // 把 Mirror / Crypto 显式传进去，保证协议层拿到的和 HttpClient 用的是同一份
+                    return _http ??= new HttpService(new LogSinkAdapter(_log), Mirror, Crypto);
+                }
+            }
+        }
+
+        // ---- v0.5.0 扩充 ----
+
+        public ArchiveService Archive
+        {
+            get
+            {
+                if (_archive != null) return _archive;
+                lock (_lock) { return _archive ??= new ArchiveService(new LogSinkAdapter(_log)); }
+            }
+        }
+
+        public CryptoService Crypto
+        {
+            get
+            {
+                if (_crypto != null) return _crypto;
+                lock (_lock) { return _crypto ??= new CryptoService(new LogSinkAdapter(_log)); }
+            }
+        }
+
+        public MirrorService Mirror
+        {
+            get
+            {
+                if (_mirror != null) return _mirror;
+                lock (_lock) { return _mirror ??= new MirrorService(new LogSinkAdapter(_log)); }
+            }
+        }
+
+        public ImageService Image
+        {
+            get
+            {
+                if (_image != null) return _image;
+                lock (_lock) { return _image ??= new ImageService(new LogSinkAdapter(_log)); }
             }
         }
 
         public void Dispose()
         {
             try { _http?.Dispose(); } catch { }
+        }
+
+        // ---------------------------------------------------------------- 权限
+
+        /// <summary>
+        /// 权限查询入口。ProtocolManager 在 Discover 之后注入：
+        /// 传入协议 id，返回该协议实际获得的权限集；不认识的 id 返回 null。
+        /// </summary>
+        public Func<string, IReadOnlyCollection<string>> PermissionResolver { get; set; }
+
+        /// <summary>已登记的权限集数量，供诊断中心展示用。</summary>
+        public int PermissionRegistryCount { get; set; }
+
+        public bool Permits(string protocolId, string permission)
+        {
+            if (string.IsNullOrWhiteSpace(permission)) return true;
+
+            var resolver = PermissionResolver;
+            // 没注入解析器 = 没有模块管辖概念（自测、独立工具），放行
+            if (resolver == null) return true;
+
+            if (string.IsNullOrWhiteSpace(protocolId)) return true;
+
+            IReadOnlyCollection<string> granted;
+            try { granted = resolver(protocolId); }
+            catch { return true; }
+
+            // 没登记的协议 = 宿主内部调用，放行（见 IContext.Permits 注释）
+            if (granted == null) return true;
+
+            foreach (var g in granted)
+            {
+                if (string.IsNullOrWhiteSpace(g)) continue;
+                var t = g.Trim();
+                if (t == "*" || string.Equals(t, permission.Trim(), StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+            return false;
         }
     }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using Aether.Core.Config;
 using Aether.Core.Execution;
@@ -55,8 +55,8 @@ namespace Aether.Shell
                           $"Tier=0x{host.Render.TierRaw:X8}  DWM={host.Render.DwmEnabled}  " +
                           $"最大纹理={host.Render.MaxTextureSize}");
 
-            // 6. 协议
-            host.Protocols = new ProtocolManager(host.Log);
+            // 6. 协议（传入 PathResolver，让 requires.paths 能被展开判定）
+            host.Protocols = new ProtocolManager(host.Log, host.Paths);
             host.Protocols.Discover();
 
             // 7. 执行引擎
@@ -64,6 +64,9 @@ namespace Aether.Shell
 
             // 8. 上下文
             host.Context = new AetherContext(host.Paths, host.Config, host.Log, host.Render);
+
+            // 9. 把权限解析器接到上下文：从这一步起 Permits 才真正生效
+            host.Protocols.Attach(host.Context);
 
             host.Log.Info($"启动初始化完成，耗时 {host.StartupWatch.ElapsedMilliseconds} ms");
             return host;

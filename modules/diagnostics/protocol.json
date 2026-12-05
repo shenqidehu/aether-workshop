@@ -15,5 +15,5 @@
     "dotnet": "6.0",
     "paths": []
   },
-  "permissions": ["filesystem"]
+  "permissions": ["fs.write.data", "registry.read", "net.http"]
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading;
@@ -33,10 +33,23 @@ namespace Aether.Core.Execution
         public int FailCount { get { int n = 0; foreach (var r in Records) if (r.Result != null && r.Result.Failed) n++; return n; } }
         public bool AllOk => FailCount == 0;
 
+        /// <summary>
+        /// 环境体检没通过时的原因。非空表示压根没进入执行阶段。
+        ///
+        /// 这个字段存在的理由：体检失败时一步都没跑，统计全是 0，
+        /// 只显示"成功 0 · 跳过 0 · 失败 0"会让人以为什么都没发生，
+        /// 而实际上是被挡在门外了。
+        /// </summary>
+        public string ValidationMessage { get; set; } = string.Empty;
+
+        public bool ValidationFailed => !string.IsNullOrEmpty(ValidationMessage);
+
         public string SummaryText =>
-            DryRun
-                ? $"预演：{Total} 步"
-                : $"成功 {OkCount} · 跳过 {SkipCount} · 失败 {FailCount} · {ElapsedMs} ms";
+            ValidationFailed
+                ? $"校验未通过：{ValidationMessage}"
+                : DryRun
+                    ? $"预演：{Total} 步"
+                    : $"成功 {OkCount} · 跳过 {SkipCount} · 失败 {FailCount} · {ElapsedMs} ms";
     }
 
     /// <summary>
@@ -91,6 +104,7 @@ namespace Aether.Core.Execution
             {
                 _log.Warn($"环境体检未通过：{v.Message}", pid, "validate");
                 foreach (var p in v.Problems) _log.Warn("  · " + p, pid, "validate");
+                report.ValidationMessage = v.Message ?? "环境体检未通过";
                 report.ElapsedMs = sw.ElapsedMilliseconds;
                 return report;
             }

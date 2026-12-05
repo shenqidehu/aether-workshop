@@ -1,4 +1,4 @@
-# 协议目录
+﻿# 协议目录
 
 每个子目录是一个协议（模块）。主程序启动时扫描这里，读 `protocol.json` 并加载实现。
 
@@ -45,27 +45,211 @@ modules/my-protocol/
 | `id` | ✅ | 唯一标识，kebab-case，同时是配置文件名 |
 | `name` | ✅ | 显示名 |
 | `order` | | 导航排序，小的在前 |
-| `type` | ✅ | `native`（C# dll）。`declarative`（纯 JSON 指令）**尚未实现**，写这种类型会被标红，见 [docs/09](../docs/09-扩展能力总览与扩展方案.md) |
+| `type` | ✅ | `native`（C# dll）或 `declarative`（纯 JSON，见下节） |
 | `entry` | native 必填 | dll 文件名，与本目录同级 |
-| `view` | | UserControl 的完整类型名，留空则显示占位页 |
+| `actions` | declarative 用 | 动作序列文件名，默认 `actions.json` |
+| `probeWhen` | declarative 用 | 探针表达式；成立表示"已应用"。留空则状态永远是 Unknown |
+| `view` | | UserControl 的完整类型名，留空则显示占位页。两种类型都可以有 |
 | `accent` | | 主题强调色 |
-| `permissions` | | 声明该协议会碰什么。**当前只作声明，不校验**（校验在 v0.5.1 落地） |
-| `requires` | | `admin` / `minOs` / `dotnet` / `paths`。**当前只作声明，不预检** |
+| `permissions` | | 声明该协议会碰什么。**执行前会校验**，缺了就拒（见下节） |
+| `requires` | | `admin` / `minOs` / `dotnet` / `paths` 全部在加载时预检，不满足则导航栏置灰并显示原因 |
 
-权限词表（与三个现有协议的 manifest 一致）：
+权限词表（12 个，写错名字会在加载期被查出来）：
 
 | 权限 | 覆盖 |
 |---|---|
-| `fs.write.data` | 只写 `${DATA}` 下的配置/缓存/日志 |
-| `fs.write.system` | 任意路径写（安装类协议才要） |
+| `fs.write.data` | `${TOOLBOX}` `${DATA}` `${CACHE}` `${DOWNLOADS}` `${ASSETS}` 桌面 `${TEMP}` |
+| `fs.write.system` | 上述之外任意路径写/删 |
+| `registry.read` | HKCU / HKLM 读 |
 | `registry.write.hkcu` | HKCU 写 |
 | `registry.write.hklm` | HKLM 写，需管理员 |
 | `process.kill` | 结束进程 |
+| `service.stop` | 停止系统服务，需管理员 |
 | `shell.shortcut` | 创建/改 `.lnk` |
 | `shell.assoc` | 改文件关联 |
 | `desktop.wallpaper` | 换壁纸 |
 | `net.http` | 出网 |
+| `admin` | 执行前提（不是能力），需要提权 |
+| `*` | 通配。只给内置受信模块用 |
 
+## 权限如何生效（v0.5.1 起）
+
+三道闸门，任何一道拦下来都会在执行前给出可读的原因：
+
+1. **指令级** —— 每条指令执行前查映射表。例如 `reg.set` 要求 `registry.write.hkcu`，
+   没声明就返回"权限不足，已拒绝执行 reg.set：缺少 registry.write.hkcu（修改当前用户注册表）"。
+2. **参数级** —— 少数指令的权限取决于参数：
+   - `fs.copy` / `fs.move` / `fs.delete` 目标越界时要 `fs.write.system`，
+     **只写 `"unsafe": true` 不够**
+   - `reg.set` / `reg.delete` / `env.set(scope=machine)` 写 HKLM 时要 `registry.write.hklm`
+3. **体检级** —— 声明式协议在 `Validate` 阶段就把"动作超出已授予权限"报出来，
+   而不是等跑到那一步才失败。
+
+**声明式协议不用自己算权限**：宿主会扫一遍 `actions.json` 用到的指令推导出所需权限，
+再与 manifest 声明的取交集。
+
+- 声明了没用到 → 不算数
+- 用到了没声明 → 削掉，执行到那一步被拒，且体检阶段就会提示
+- manifest 完全没写 `permissions` → 直接用推导集（老模块兼容）
+
+所以声明式模块推荐**干脆不写 `permissions`** —— 写了反而可能写少。
+`starter-kit` 就是这种：manifest 里没有 `permissions`，界面上显示的作用范围
+是从 6 个动作自动推出来的。
+
+## 声明式协议（v0.5.0 起）
+
+纯 JSON，没有 dll，不用编译。适合"下载 → 解压 → 复制 → 写注册表 → 刷新"这类组合动作。
+
+```
+modules/my-json-protocol/
+├─ protocol.json      "type": "declarative"
+├─ actions.json       动作序列
+└─ payload/           可选，随包带的文件
+```
+
+`actions.json`：
+
+```jsonc
+{
+  "version": 1,
+  "actions": [
+    { "id": "prep", "type": "fs.ensureDir", "desc": "准备工作目录",
+      "args": { "path": "${DATA}\\my-thing" } },
+
+    { "id": "fetch", "type": "http.get", "desc": "下载资源包", "optional": true,
+      "args": { "url": "${repo.raw}/payload/pack.zip",
+                "to": "${DOWNLOADS}\\pack.zip",
+                "sha256": "可选" } },
+
+    { "id": "unzip", "type": "archive.extract", "desc": "解压",
+      "when": "file.exists('${DOWNLOADS}\\pack.zip')",
+      "args": { "zip": "${DOWNLOADS}\\pack.zip", "dest": "${DATA}\\my-thing" } },
+
+    { "id": "apply", "type": "reg.set", "desc": "写一个配置项",
+      "args": { "hive": "HKCU", "key": "Software\\MyThing",
+                "name": "Installed", "value": "1", "type": "dword" } },
+
+    { "id": "refresh", "type": "shell.notify", "desc": "刷新桌面",
+      "args": { "scope": "assoc" } }
+  ]
+}
+```
+
+字段：
+
+| 字段 | 必填 | 说明 |
+|---|---|---|
+| `id` | | 步骤标识，日志里显示。留空自动编号 |
+| `type` | ✅ | 指令名，见下表 |
+| `desc` / `description` | | 给人看的一句话 |
+| `args` | | 指令参数，值为字符串时支持 `${VAR}` |
+| `when` | | 条件表达式，不成立则跳过该步 |
+| `optional` | | 失败是否继续。默认 `false`（中断整个计划） |
+| `risky` | | UI 标红提示 |
+
+### 27 条内置指令
+
+| 指令 | 主要参数 | 说明 |
+|---|---|---|
+| `fs.copy` | `from` `to` `overwrite` | 复制文件或目录 |
+| `fs.move` | `from` `to` `overwrite` | 移动/重命名 |
+| `fs.delete` | `path` `recursive` `unsafe` | 只允许删工具箱/桌面/TEMP 之下，见安全说明 |
+| `fs.ensureDir` | `path` | 建目录，已存在则跳过 |
+| `fs.hash` | `path` `sha256?` | 算 SHA256；给了 `sha256` 就顺便校验 |
+| `http.get` | `url` `to` `sha256?` `retries` `mirror` | 镜像链 + 断点续传；已存在且校验通过则跳过 |
+| `http.multi` | `items[]` | 串行下多个 |
+| `archive.extract` | `zip` `dest` `filter?` `stripTopLevel` | 自动剥 GitHub 压缩包的顶层目录 |
+| `reg.set` | `hive` `key` `name?` `value` `type` | `type`: string / expandString / dword / default |
+| `reg.delete` | `hive` `key` `name?` | 不给 `name` 就删整项 |
+| `reg.read` | `hive` `key` `name?` | 结果进日志 |
+| `assoc.set` | `progId` `exe` `extensions[]` `args?` `cleanUserChoice` | 文件关联，自动清 UserChoice |
+| `browser.default` | `exe` `schemes[]` `args?` `progId?` | 默认浏览器 |
+| `env.set` | `name` `value` `scope` | 写注册表后广播 `WM_SETTINGCHANGE` |
+| `shell.wallpaper` | `path` `style` | style: fill/fit/stretch/center/tile |
+| `shell.wallpaper.restore` | `force?` | 还原成首次换壁纸之前的样子；`force: true` 重新记录当前壁纸为基准 |
+| `shell.lnk.setIcon` | `lnk` `icon` `index` | PNG 会自动转 ICO |
+| `shell.lnk.setTarget` | `lnk` `target` `args?` `workDir?` | |
+| `shell.lnk.create` | `lnk` `target` `args?` `icon?` `description?` | |
+| `shell.notify` | `scope` `path?` | scope: assoc / item / directory |
+| `icon.convert` | `from` `to` `sizes[]` | PNG → 多尺寸 ICO |
+| `image.convert` | `from` `to` `quality?` `maxWidth?` | PNG/JPG/BMP 互转，可缩放 |
+| `proc.kill` | `names[]` `retries` | 四级降级（Kill → taskkill /t → sc stop → 引导） |
+| `proc.wait` | `names[]` `timeoutMs` | |
+| `proc.list` | `names[]?` | 结果进日志 |
+| `service.stop` | `names[]` | 需管理员 |
+| `diag.snapshot` | `out?` | 写一份环境快照 JSON |
+
+### 路径变量
+
+`${TOOLBOX}` `${DATA}` `${CONFIG}` `${ASSETS}` `${CACHE}` `${DOWNLOADS}` `${BACKUP}` `${LOGS}` `${STATE}` `${MODULES}`
+`${WINDIR}` `${SYSTEM32}` `${USERPROFILE}` `${TEMP}` `${FONTS}`
+`${DESKTOP}` `${PUBLIC_DESKTOP}` `${STARTMENU}` `${APPDATA}` `${LOCALAPPDATA}`
+`${env.任意环境变量}` `${cfg.配置项}` `${repo.raw}`
+
+### when 表达式
+
+支持比较（`==` `!=` `>` `>=` `<` `<=`）、逻辑（`&&` `||` `!`）、括号，以及这些只读函数：
+
+| 函数 | 说明 |
+|---|---|
+| `file.exists(p)` / `dir.exists(p)` / `file.size(p)` | 文件系统 |
+| `reg.exists(hive, key[, name])` / `reg.read(hive, key, name)` | 注册表 |
+| `proc.running(name)` / `svc.running(name)` | 进程与服务 |
+| `is.admin()` | 是否管理员 |
+| `env(name)` / `cfg(path)` | 环境变量、本协议配置 |
+
+字符串参数里的 `${VAR}` 会自动展开。函数名写错在加载期就被拒绝。
+
+### fs.delete 的安全边界
+
+只允许删除 `${TOOLBOX}` `${DATA}` `${CACHE}` `${DOWNLOADS}` `${ASSETS}` 桌面 `PUBLIC_DESKTOP` `${TEMP}` 之下的路径，盘符根目录一律拒绝。确需删除其他位置，要显式写 `"unsafe": true`。
+
+这样即使 `actions.json` 是从仓库拉下来的，也不会出现一句 `fs.delete` 把系统目录删掉。
+
+### 参考实现
+
+[`modules/starter-kit/`](starter-kit/) —— 6 个动作，换壁纸 + 建桌面快捷方式 + 环境快照，零 C# 代码。
+
+## 从零新建一个协议（v0.5.1 起）
+
+```powershell
+# 声明式：只有 JSON，不用编译，重启工具箱即生效
+.\tools\new-protocol.ps1 -Id my-bundle -Name "我的合集" -Kind declarative
+
+# 原生：生成 csproj + 协议类，可选 WPF 视图，加 -Build 直接编译
+.\tools\new-protocol.ps1 -Id my-tool -Name "我的工具" -Kind native -WithView -Build
+```
+
+目录约定（与内置模块一致）：
+
+| 类型 | 源码 | 产物 |
+|---|---|---|
+| declarative | `modules\<id>\` | 同左 |
+| native | `src\Aether.Protocols.<Pascal>\` | dll 输出到 `modules\<id>\` |
+
+原生模块项目只需要一行引用：
+
+```xml
+<Import Project="..\..\src\Aether.Sdk\Aether.Sdk.props" />
+```
+
+这一行带来 `Aether.Core` / `Aether.Capabilities` / `Aether.Foundation` 全部依赖，
+并自动剔除宿主已有 dll（模块目录里不会长出 `Aether.Core.dll` 这类重复副本）。
+
+`Aether.Sdk` 还提供两个真会用到的东西：
+
+```csharp
+// 1) 链式构造动作，省掉每次 6 行对象初始化
+Plan.Make("shell.wallpaper", "wp", "my-tool")
+    .Desc("更换壁纸").Arg("path", p).Risky().Build();
+
+// 2) 指令名自查：把"打错字"变成加载期错误
+var unknown = Plan.UnknownActions(plan);
+if (unknown.Count > 0)
+    return ValidateResult.Reject("使用了未知指令：" + string.Join("、", unknown));
+```
+
+`SdkInfo.ActionTypes` 是从真实的 `ActionRegistry` 读的，不是抄文档，不会漂移。
 ## 实现 IProtocol
 
 引用 `Aether.Core.dll` 和 `Aether.Foundation.dll`（从主程序目录拿）。
@@ -163,14 +347,10 @@ namespace MyNamespace
 | `ctx.Wallpaper` | `Apply(path, style)` / `Current` / `IsApplied` |
 | `ctx.Processes` | `Find/Kill`（四级降级：Kill → taskkill /t → sc stop → 引导） |
 | `ctx.Http` | `GetStringAsync/GetBytesAsync/DownloadAsync`，自动走镜像链 + 断点续传 + SHA256 校验 |
-
-**还没接进 `IContext` 的三个能力**（`Aether.Capabilities` 里有实现，协议层拿不到）：
-
-| 能力 | 位置 | 什么时候接 |
-|---|---|---|
-| `ArchiveService` | `Archive/ArchiveService.cs`（`ExtractZip` / `ListEntries` / `CreateZip`） | v0.5.0，声明式轨道要用 |
-| `CryptoService` | `Crypto/CryptoService.cs`（`Sha256File` / `VerifyFile`） | 同上 |
-| `MirrorService` | `Http/MirrorService.cs`（`ResolveCandidates` / `ToJsdelivr`） | 同上。现在只能通过 `ctx.Http.Mirror` 间接拿到 |
+| `ctx.Archive` | `ExtractZip/ListEntries/CreateZip`（v0.5.0 接入） |
+| `ctx.Crypto` | `Sha256File/VerifyFile/Sha256String`（v0.5.0 接入） |
+| `ctx.Mirror` | `ResolveCandidates/ToJsDelivr/ToCodeloadZip`（v0.5.0 接入） |
+| `ctx.Image` | `Convert/TryGetSize/LoadUnlocked`，PNG/JPG/BMP 互转（v0.5.0 新增） |
 
 ## 带 UI 的协议
 
@@ -234,12 +414,13 @@ MVVM 基类在 `Aether.Core.Mvvm`（`ViewModelBase` / `RelayCommand`），Core �
 
 ## 当前状态
 
-| 协议 | id | 版本 | 状态 |
-|---|---|---|---|
-| 桌面美化 | `desktop-beautify` | 0.3.1 | ✅ 带自绘界面，素材仓库 + 缩略图 + 原子写盘 |
-| 一键优化 | `one-click-optimize` | 0.4.0 | ✅ 五步，360 四级降级已实测 |
-| 诊断中心 | `diagnostics` | 0.1.0 | 🔧 骨架可用（5 步流水线），无独立视图，M5 补完整版 |
-| 资源下载 | `downloader` | — | ⏳ M6，依赖 [docs/09](../docs/09-扩展能力总览与扩展方案.md) §3.2 的 `IContext` 补全 |
+| 协议 | id | 类型 | 版本 | 状态 |
+|---|---|---|---|---|
+| 桌面美化 | `desktop-beautify` | native | 0.3.1 | ✅ 带自绘界面，素材仓库 + 缩略图 + 原子写盘 |
+| 一键优化 | `one-click-optimize` | native | 0.4.0 | ✅ 五步，360 四级降级已实测 |
+| 开箱配置 | `starter-kit` | **declarative** | 0.1.0 | ✅ 纯 JSON 六步，声明式轨道参考实现；permissions 留空由动作自动推导 |
+| 诊断中心 | `diagnostics` | native | 0.1.0 | 🔧 骨架可用（5 步流水线），无独立视图，M5 补完整版 |
+| 资源下载 | `downloader` | — | — | ⏳ M6，依赖 `ctx.Archive` / `ctx.Crypto`（v0.5.0 已就位） |
 
 现成参考实现看 `src/Aether.Protocols.Beautify/`：
 壁纸网格、逐 `.lnk` 换图标、断网三级降级、协议视图宿主、缩略图缓存全在里面。

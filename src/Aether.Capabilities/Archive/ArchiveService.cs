@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
@@ -6,25 +6,37 @@ using Aether.Foundation;
 
 namespace Aether.Capabilities.Archive
 {
-    /// <summary>ZIP 解压。用于从 GitHub 拉整仓压缩包后取需要的文件。</summary>
-    public static class ArchiveService
+    /// <summary>
+    /// ZIP 解压与打包。用于从 GitHub 拉整仓压缩包后取需要的文件，
+    /// 以及诊断中心导出一键报告包。
+    ///
+    /// v0.5.0 起从 static 改成实例：协议通过 IContext.Archive 使用，
+    /// 日志出口统一由容器注入，不再每次传 ILogSink。
+    /// </summary>
+    public sealed class ArchiveService
     {
+        private readonly ILogSink _log;
+
+        public ArchiveService(ILogSink log = null)
+        {
+            _log = log ?? NullLogSink.Instance;
+        }
+
         /// <summary>
         /// 解压 zip。filter 是相对路径的正则，只解匹配项（大小写不敏感）。
         /// 自动剥掉 GitHub 压缩包自带的顶层目录（repo-branch/）。
+        /// 返回解出的文件数。
         /// </summary>
-        public static int ExtractZip(string zipPath, string destDir,
-                                     string filter = null, bool stripTopLevel = true,
-                                     ILogSink log = null)
+        public int ExtractZip(string zipPath, string destDir,
+                              string filter = null, bool stripTopLevel = true)
         {
-            log ??= NullLogSink.Instance;
             int n = 0;
 
             try
             {
                 if (!File.Exists(zipPath))
                 {
-                    log.Warn($"压缩包不存在：{zipPath}");
+                    _log.Warn($"压缩包不存在：{zipPath}");
                     return 0;
                 }
 
@@ -60,17 +72,17 @@ namespace Aether.Capabilities.Archive
                     n++;
                 }
 
-                log.Info($"解压完成：{Path.GetFileName(zipPath)} → {n} 个文件");
+                _log.Info($"解压完成：{Path.GetFileName(zipPath)} → {n} 个文件");
             }
             catch (Exception ex)
             {
-                log.Error($"解压失败 {zipPath}: {ex.Message}", ex);
+                _log.Error($"解压失败 {zipPath}: {ex.Message}", ex);
             }
 
             return n;
         }
 
-        public static List<string> ListEntries(string zipPath, string filter = null)
+        public List<string> ListEntries(string zipPath, string filter = null)
         {
             var list = new List<string>();
             try
@@ -98,10 +110,8 @@ namespace Aether.Capabilities.Archive
         }
 
         /// <summary>打一个 zip 包（诊断报告用）。</summary>
-        public static bool CreateZip(string zipPath, string sourceDir,
-                                     string filter = null, ILogSink log = null)
+        public bool CreateZip(string zipPath, string sourceDir, string filter = null)
         {
-            log ??= NullLogSink.Instance;
             try
             {
                 if (!Directory.Exists(sourceDir)) return false;
@@ -128,7 +138,7 @@ namespace Aether.Capabilities.Archive
             }
             catch (Exception ex)
             {
-                log.Error($"打包失败 {zipPath}: {ex.Message}", ex);
+                _log.Error($"打包失败 {zipPath}: {ex.Message}", ex);
                 return false;
             }
         }

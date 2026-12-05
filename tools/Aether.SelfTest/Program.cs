@@ -1,10 +1,12 @@
-﻿using System;
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Aether.Capabilities.Registry;
+using Aether.Capabilities.Wallpaper;
 using Aether.Core.Config;
 using Aether.Core.Execution;
 using Aether.Core.Logging;
@@ -140,7 +142,7 @@ namespace Aether.SelfTest
             try
             {
                 var exe = System.Reflection.Assembly.GetEntryAssembly()?.Location;
-                var hash = Capabilities.Crypto.CryptoService.Sha256File(exe);
+                var hash = ctx.Crypto.Sha256File(exe);
                 var ok = !string.IsNullOrEmpty(hash);
                 Report("Crypto", ok, ok ? "SHA256 " + hash.Substring(0, 16) + "…" : "失败");
                 if (ok) pass++; else fail++;
@@ -166,8 +168,8 @@ namespace Aether.SelfTest
                 var srcDir = Path.Combine(AppPaths.Data, "_ziptest");
                 Directory.CreateDirectory(srcDir);
                 File.WriteAllText(Path.Combine(srcDir, "a.txt"), "hello");
-                var made = Capabilities.Archive.ArchiveService.CreateZip(zip, srcDir);
-                var entries = Capabilities.Archive.ArchiveService.ListEntries(zip);
+                var made = ctx.Archive.CreateZip(zip, srcDir);
+                var entries = ctx.Archive.ListEntries(zip);
                 var ok = made && entries.Count == 1;
                 Report("Archive", ok, ok ? "打包/列举正常" : "失败");
                 try { File.Delete(zip); Directory.Delete(srcDir, true); } catch { }
@@ -401,6 +403,511 @@ namespace Aether.SelfTest
             Console.WriteLine($"---- 优化测试：{optPass} 通过 / {optFail} 失败 ----");
             Console.WriteLine();
 
+            // ================================================================
+            // 声明式轨道（v0.5.0）
+            // ================================================================
+            Console.WriteLine();
+            Console.WriteLine("---- 声明式轨道测试 ----");
+            Console.WriteLine();
+
+            int decPass = 0, decFail = 0;
+
+            // ---- 1. 指令表 ----
+            ActionRegistry registry = null;
+            try
+            {
+                registry = ActionRegistry.CreateDefault();
+                var expect = new[]
+                {
+                    "fs.copy", "fs.move", "fs.delete", "fs.ensureDir", "fs.hash",
+                    "http.get", "http.multi", "archive.extract",
+                    "reg.set", "reg.delete", "reg.read", "assoc.set", "browser.default", "env.set",
+                    "shell.wallpaper", "shell.wallpaper.restore",
+                    "shell.lnk.setIcon", "shell.lnk.setTarget",
+                    "shell.lnk.create", "shell.notify", "icon.convert",
+                    "image.convert", "proc.kill", "proc.wait", "proc.list",
+                    "service.stop", "diag.snapshot"
+                };
+                var missing = expect.Where(t => !registry.Supports(t)).ToList();
+                var ok = missing.Count == 0 && registry.Count == expect.Length;
+                Report("Registry", ok, ok
+                    ? $"{registry.Count} 条指令全部注册"
+                    : $"注册 {registry.Count} 条；缺失 {string.Join(",", missing)}");
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("Registry", false, ex.Message); decFail++; }
+
+            // ---- 2. 路径变量展开 ----
+            try
+            {
+                var winDir = Environment.GetEnvironmentVariable("windir") ?? @"C:\Windows";
+                var checks = new (string raw, string expect)[]
+                {
+                    ("${DATA}", AppPaths.Data),
+                    ("${FONTS}", Path.Combine(winDir, "Fonts")),
+                    ("${DATA}\\sub\\a.txt", Path.Combine(AppPaths.Data, "sub", "a.txt")),
+                };
+
+                var bad = new StringBuilder();
+                foreach (var c in checks)
+                {
+                    var got = PathExpander.Expand(c.raw, ctx, "_selftest");
+                    if (!string.Equals(got, c.expect, StringComparison.OrdinalIgnoreCase))
+                        bad.Append($"{c.raw}→{got}（应为 {c.expect}） ");
+                }
+
+                // ${repo.raw} 要能拼出完整的 raw 地址
+                var repoRaw = PathExpander.Expand("${repo.raw}", ctx, "_selftest");
+                if (!repoRaw.StartsWith("https://raw.githubusercontent.com/", StringComparison.OrdinalIgnoreCase))
+                    bad.Append($"repo.raw→{repoRaw} ");
+
+                var ok = bad.Length == 0;
+                Report("PathExpand", ok, ok ? $"{checks.Length + 1} 个变量展开正确（{repoRaw}）"
+                                            : bad.ToString());
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("PathExpand", false, ex.Message); decFail++; }
+
+            // ---- 3. ${cfg.x} 读协议配置 ----
+            try
+            {
+                ctx.Config.Set("_dec_test", new { title = "银狼", count = 3, nested = new { deep = "ok" } });
+                var v1 = PathExpander.Expand("${cfg.title}", ctx, "_dec_test");
+                var v2 = PathExpander.Expand("${cfg.count}", ctx, "_dec_test");
+                var v3 = PathExpander.Expand("${cfg.nested.deep}", ctx, "_dec_test");
+                var ok = v1 == "银狼" && v2 == "3" && v3 == "ok";
+                Report("CfgExpand", ok, ok ? $"title={v1} count={v2} nested.deep={v3}"
+                                           : $"title={v1} count={v2} deep={v3}");
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("CfgExpand", false, ex.Message); decFail++; }
+
+            // ---- 4. when 表达式求值 ----
+            try
+            {
+                var cases = new (string expr, bool expect)[]
+                {
+                    ("1 == 1", true),
+                    ("1 == 2", false),
+                    ("'a' == 'a'", true),
+                    ("'a' != 'b'", true),
+                    ("true && !false", true),
+                    ("false || true", true),
+                    ("(1 > 2) || (3 >= 3)", true),
+                    ($"dir.exists('{AppPaths.Data}')", true),
+                    ($"file.exists('{AppPaths.Data}')", false),
+                    ("is.admin() == is.admin()", true),
+                    ("", true),
+                };
+
+                var bad = new StringBuilder();
+                foreach (var c in cases)
+                {
+                    var got = ExprEval.Eval(c.expr, ctx, "_dec_test", out var err);
+                    if (got != c.expect)
+                        bad.Append($"[{c.expr}]→{got}{(err == null ? "" : "(" + err + ")")} ");
+                }
+
+                var ok = bad.Length == 0;
+                Report("ExprEval", ok, ok ? $"{cases.Length} 个表达式求值正确" : bad.ToString());
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("ExprEval", false, ex.Message); decFail++; }
+
+            // ---- 5. 语法检查能拦住写错的表达式 ----
+            try
+            {
+                var badSyntax = new[] { "1 ==", "file.exists(", "1 & 2", "'未闭合", "unknownfunc()" };
+                var passedAll = badSyntax.All(s => !ExprEval.Check(s, out _));
+                var goodSyntax = ExprEval.Check("file.exists('a') && (1 == 1)", out var ge);
+                var ok = passedAll && goodSyntax;
+                Report("ExprSyntax", ok, ok ? $"{badSyntax.Length} 个错误表达式被拦下"
+                                            : $"漏过：{(passedAll ? "" : "有")}；合法式检查={goodSyntax}({ge})");
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("ExprSyntax", false, ex.Message); decFail++; }
+
+            // ---- 6. 声明式协议跑完整流水线 ----
+            try
+            {
+                var dataDir = Path.Combine(AppPaths.Data, "_dec_test_dir");
+                var plan = new ActionPlanFile
+                {
+                    Actions =
+                    {
+                        new ActionSpec
+                        {
+                            Id = "mkdir", Type = "fs.ensureDir", Desc = "建测试目录",
+                            Args = { ["path"] = "${DATA}\\_dec_test_dir" }
+                        },
+                        new ActionSpec
+                        {
+                            Id = "write", Type = "fs.copy", Desc = "复制测试文件",
+                            Args = { ["from"] = "${DATA}\\_selftest.ico",
+                                     ["to"]   = "${DATA}\\_dec_test_dir\\copy.ico" },
+                            When = "file.exists('${DATA}\\_selftest.ico')"
+                        },
+                        new ActionSpec
+                        {
+                            Id = "hash", Type = "fs.hash", Desc = "校验复制结果",
+                            Args = { ["path"] = "${DATA}\\_dec_test_dir\\copy.ico" },
+                            When = "file.exists('${DATA}\\_dec_test_dir\\copy.ico')"
+                        },
+                        new ActionSpec
+                        {
+                            Id = "regwrite", Type = "reg.set", Desc = "写测试注册表",
+                            Args = { ["hive"] = "HKCU", ["key"] = @"Software\SWT\SelfTest",
+                                     ["name"] = "Stamp", ["value"] = "ok" }
+                        },
+                        new ActionSpec
+                        {
+                            Id = "regcheck", Type = "reg.read", Desc = "读回测试注册表",
+                            Args = { ["hive"] = "HKCU", ["key"] = @"Software\SWT\SelfTest",
+                                     ["name"] = "Stamp" },
+                            When = "reg.exists('HKCU', 'Software\\SWT\\SelfTest', 'Stamp')"
+                        },
+                        new ActionSpec
+                        {
+                            Id = "skipme", Type = "fs.hash", Desc = "条件不成立应跳过",
+                            Args = { ["path"] = "${DATA}\\_never_exist.bin" },
+                            When = "file.exists('${DATA}\\_never_exist.bin')"
+                        },
+                        new ActionSpec
+                        {
+                            Id = "cleanup", Type = "reg.delete", Desc = "清理测试注册表",
+                            Args = { ["hive"] = "HKCU", ["key"] = @"Software\SWT\SelfTest", ["name"] = "Stamp" }
+                        },
+                    }
+                };
+
+                // 准备一个源文件
+                if (!File.Exists(Path.Combine(AppPaths.Data, "_selftest.ico")))
+                {
+                    MakeTestPng(Path.Combine(AppPaths.Data, "_dec_src.png"), 64);
+                    ctx.Icon.ConvertToIco(Path.Combine(AppPaths.Data, "_dec_src.png"),
+                                          Path.Combine(AppPaths.Data, "_selftest.ico"));
+                }
+
+                var mf = new ProtocolManifest
+                {
+                    Id = "_dec_test",
+                    Name = "声明式自测",
+                    Type = "declarative",
+                    Version = "0.0.1"
+                };
+
+                var dec = new DeclarativeProtocol(mf, registry, plan);
+
+                var v = await dec.ValidateAsync(ctx, CancellationToken.None);
+                var planned = await dec.PlanAsync(ctx, CancellationToken.None);
+                var decReport = await new ExecutionEngine(log)
+                    .RunAsync(dec, ctx, false, null, CancellationToken.None);
+
+                var skippedOk = decReport.Records.Any(r => r.Action?.Id == "skipme"
+                                     && r.Result?.Status == ResultStatus.Skipped);
+
+                // 注册表要真的被清干净
+                var regClean = !ctx.Registry.ValueExists(Hive.HKCU, @"Software\SWT\SelfTest", "Stamp");
+
+                var ok = v.Ok
+                         && planned.Count == plan.Actions.Count
+                         && decReport.FailCount == 0
+                         && decReport.OkCount >= 4
+                         && skippedOk
+                         && regClean;
+
+                Console.WriteLine($"  ✔ {"Validate",-12} 通过");
+                Console.WriteLine($"  ✔ {"Plan",-12} {planned.Count} 步，前 3 步：");
+                foreach (var p in planned.Take(3))
+                    Console.WriteLine($"       · {p.Id,-10} {p.Type,-14} {p.Description}");
+                foreach (var r in decReport.Records)
+                    Console.WriteLine($"       {r.Index}. [{r.Result?.Status}] {r.Action?.Id,-10} {r.Result?.Message}");
+
+                Report("Declarative", ok, ok
+                    ? $"{decReport.OkCount} 成功 / {decReport.SkipCount} 跳过 / {decReport.FailCount} 失败，"
+                      + $"注册表已清理={regClean}"
+                    : $"ok={v.Ok} plan={planned.Count}/{plan.Actions.Count} " +
+                      $"okCount={decReport.OkCount} skip={decReport.SkipCount} fail={decReport.FailCount} " +
+                      $"skipme={skippedOk} regClean={regClean}");
+                if (ok) decPass++; else decFail++;
+
+                // 探测
+                var decState = await dec.ProbeAsync(ctx, CancellationToken.None);
+                Console.WriteLine($"  ✔ {"Probe",-12} {decState.State} — {decState.Summary}");
+
+                try { Directory.Delete(dataDir, true); } catch { }
+            }
+            catch (Exception ex)
+            {
+                Report("Declarative", false, ex.GetType().Name + ": " + ex.Message);
+                decFail++;
+            }
+
+            // ---- 7. 未知指令必须被拦下 ----
+            try
+            {
+                var badPlan = new ActionPlanFile
+                {
+                    Actions =
+                    {
+                        new ActionSpec { Id = "boom", Type = "no.such.action", Desc = "故意写错" }
+                    }
+                };
+                var mf = new ProtocolManifest { Id = "_dec_bad", Name = "坏协议", Type = "declarative" };
+                var bad = new DeclarativeProtocol(mf, registry, badPlan);
+                var bv = await bad.ValidateAsync(ctx, CancellationToken.None);
+                var ok = !bv.Ok && bv.Problems.Any(p => p.Contains("no.such.action"));
+                Report("UnknownAction", ok, ok ? "未知指令在 Validate 阶段被拒绝"
+                                               : $"未拦住：ok={bv.Ok} {bv.Message}");
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("UnknownAction", false, ex.Message); decFail++; }
+
+            // ---- 8. modules\starter-kit 能被发现并解析 ----
+            try
+            {
+                var skDir = Path.Combine(AppPaths.Modules, "starter-kit");
+                var skManifest = Path.Combine(skDir, "protocol.json");
+                var skActions = Path.Combine(skDir, "actions.json");
+                var plan = ActionPlanLoader.Load(skActions, out var perr);
+                var ok = File.Exists(skManifest) && plan != null && plan.Actions.Count > 0;
+                Report("StarterKit", ok, ok ? $"actions.json {plan.Actions.Count} 个动作："
+                                              + string.Join(",", plan.Actions.Select(x => x.Type))
+                                            : perr ?? "文件缺失");
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("StarterKit", false, ex.Message); decFail++; }
+
+            // ---- 9. 图片转换（ImageService，v0.5.0 新增能力）----
+            try
+            {
+                var png = Path.Combine(AppPaths.Data, "_img_test.png");
+                var jpg = Path.Combine(AppPaths.Data, "_img_test.jpg");
+                MakeTestPng(png, 256);
+                var converted = ctx.Image.Convert(png, jpg, 90, 128);
+                var ok = converted && File.Exists(jpg)
+                         && ctx.Image.TryGetSize(jpg, out var w, out var h) && w == 128 && h == 128;
+                Report("Image", ok, ok ? $"PNG→JPG 缩放 128×128（{new FileInfo(jpg).Length / 1024} KB）"
+                                       : $"converted={converted}");
+                try { File.Delete(png); File.Delete(jpg); } catch { }
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("Image", false, ex.Message); decFail++; }
+
+            // ---- 10. 壁纸备份 / 还原记录 ----
+            // 只验证备份写入与幂等，不动真实壁纸；测试结束把备份文件恢复原状，不留副作用。
+            try
+            {
+                var bak = WallpaperService.BackupFile;
+                byte[] snapshot = null;
+                if (File.Exists(bak))
+                {
+                    snapshot = File.ReadAllBytes(bak);
+                    // 移开已有备份，才能验证"首次备份"这条路径；测试结束原样放回
+                    File.Delete(bak);
+                }
+                else
+                {
+                    var d = Path.GetDirectoryName(bak);
+                    if (!string.IsNullOrEmpty(d)) Directory.CreateDirectory(d);
+                }
+
+                var cur = ctx.Wallpaper.Current;
+                var broken = ctx.Wallpaper.IsCurrentBroken();
+
+                var first = ctx.Wallpaper.BackupOriginal();
+                var existsAfter = File.Exists(bak);
+                var hasBackup = ctx.Wallpaper.HasBackup;
+
+                // 第二次调用必须幂等：不重写、不把工具自己设的壁纸当原壁纸
+                var t1 = existsAfter ? File.GetLastWriteTimeUtc(bak) : DateTime.MinValue;
+                var second = ctx.Wallpaper.BackupOriginal();
+                var t2 = existsAfter ? File.GetLastWriteTimeUtc(bak) : DateTime.MinValue;
+                var idempotent = !second && t1 == t2;
+
+                var rec = existsAfter
+                    ? Json.Deserialize<WallpaperService.OriginalWallpaper>(File.ReadAllText(bak))
+                    : null;
+
+                var sameTarget = rec != null &&
+                    string.Equals(rec.Wallpaper ?? string.Empty, cur ?? string.Empty,
+                                  StringComparison.OrdinalIgnoreCase);
+                var styleKept = rec != null && !string.IsNullOrEmpty(rec.StyleText);
+
+                var ok = first && existsAfter && hasBackup && idempotent && sameTarget && styleKept;
+
+                Report("WallpaperBak", ok, ok
+                    ? $"备份 1 次 · 幂等 · 目标 {(string.IsNullOrEmpty(cur) ? "纯色背景" : Path.GetFileName(cur))}"
+                      + $" · 样式 {rec.StyleText}{(broken ? " · ⚠ 当前壁纸为死链" : "")}"
+                    : $"first={first} idem={idempotent} rec={rec?.Wallpaper ?? "null"} cur={cur}");
+
+                // 还原测试前的文件状态
+                if (snapshot != null) File.WriteAllBytes(bak, snapshot);
+                else try { File.Delete(bak); } catch { }
+
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("WallpaperBak", false, ex.Message); decFail++; }
+
+            // ---- 11. 指令表与权限映射必须一一对应 ----
+            // 加了新指令忘了加权限映射 → 那条指令对任何协议都是放行的，等于没有闸门。
+            try
+            {
+                var reg2 = ActionRegistry.CreateDefault();
+                var unmapped = Permissions.UnmappedActions(reg2.Types);
+                var orphan   = Permissions.OrphanMappings(reg2.Types);
+                var badName  = Permissions.All.Where(p => !Permissions.IsKnown(p)).ToList();
+
+                var ok = unmapped.Count == 0 && orphan.Count == 0 && badName.Count == 0;
+                Report("PermMap", ok, ok
+                    ? $"{reg2.Count} 条指令全部有权限映射 · {Permissions.All.Count} 个权限词"
+                    : $"无映射 [{string.Join(",", unmapped)}]；多余映射 [{string.Join(",", orphan)}]");
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("PermMap", false, ex.Message); decFail++; }
+
+            // ---- 12. 权限闸门：没被授予的动作必须被拒 ----
+            // 用的是真实 ActionRegistry，只把授权集换成一个"只给网络"的假协议。
+            try
+            {
+                var ac = ctx as AetherContext;
+                var pid = "_dec_deny";
+                var saved = ac?.PermissionResolver;
+
+                if (ac != null)
+                {
+                    ac.PermissionResolver = id =>
+                        string.Equals(id, pid, StringComparison.OrdinalIgnoreCase)
+                            ? new[] { Permissions.NetHttp }
+                            : null;
+                }
+
+                var reg3 = ActionRegistry.CreateDefault();
+                var blocked = new PlannedAction
+                {
+                    Id = "w",
+                    Type = "fs.ensureDir",
+                    Owner = pid,
+                    Args = new Dictionary<string, object>
+                    {
+                        ["path"] = Path.Combine(AppPaths.Data, "_perm_deny_probe")
+                    }
+                };
+                var r1 = await reg3.InvokeAsync(blocked, ctx, pid, CancellationToken.None);
+
+                // 同一条指令，换成有 fs.write.data 的协议应当放行
+                var allowed = new PlannedAction
+                {
+                    Id = "w2",
+                    Type = "fs.ensureDir",
+                    Owner = pid,
+                    Args = new Dictionary<string, object>
+                    {
+                        ["path"] = Path.Combine(AppPaths.Data, "_perm_allow_probe")
+                    }
+                };
+                if (ac != null) ac.PermissionResolver = id => new[] { Permissions.FsWriteData };
+                var r2 = await reg3.InvokeAsync(allowed, ctx, pid, CancellationToken.None);
+
+                // 换回宿主真实的解析器（若是推荐路径，这里本来就是 ProtocolManager 注入的）
+                if (ac != null) ac.PermissionResolver = saved;
+
+                try { Directory.Delete(Path.Combine(AppPaths.Data, "_perm_allow_probe"), true); } catch { }
+
+                var denyOk = r1.Failed && (r1.Message ?? string.Empty).Contains("权限不足");
+                var allowOk = !r2.Failed;
+                var ok = denyOk && allowOk;
+                Report("PermDeny", ok, ok
+                    ? "缺 fs.write.data 时被拒；授予后放行"
+                    : $"deny={r1.Status}:{r1.Message} allow={r2.Status}:{r2.Message}");
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("PermDeny", false, ex.Message); decFail++; }
+
+            // ---- 13. requires 预检：不满足的模块应被标成 Usable=false ----
+            try
+            {
+                var probeId = "__requires_probe";
+                var probeDir = Path.Combine(AppPaths.Modules, probeId);
+                var ok = false;
+                string detail;
+
+                try
+                {
+                    Directory.CreateDirectory(probeDir);
+                    File.WriteAllText(Path.Combine(probeDir, "protocol.json"), Json.Serialize(new
+                    {
+                        id = probeId,
+                        name = "依赖预检探针",
+                        type = "declarative",
+                        actions = "actions.json",
+                        order = 9999,
+                        requires = new { admin = false, minOs = "99.0", dotnet = "6.0", paths = new string[0] }
+                    }));
+                    File.WriteAllText(Path.Combine(probeDir, "actions.json"), Json.Serialize(new
+                    {
+                        schema = 1,
+                        actions = new[]
+                        {
+                            new { id = "n", type = "shell.notify", desc = "提示",
+                                  args = new Dictionary<string, object> { ["title"] = "t", ["message"] = "m" } }
+                        }
+                    }));
+
+                    var pm = new ProtocolManager(log, ctx.Paths);
+                    pm.Discover();
+
+                    var probe = pm.GetManifest(probeId);
+                    var real  = pm.GetManifest("starter-kit");
+
+                    var probeBad   = probe != null && !probe.Usable && probe.UnavailableReason.Contains("99.0");
+                    var realGood   = real != null && real.Usable;
+                    var realPerms  = real != null && real.EffectivePermissions != null &&
+                                     real.EffectivePermissions.Count > 0;
+                    var derivedOk  = real != null && real.DerivedPermissions != null &&
+                                     real.DerivedPermissions.Count > 0;
+
+                    ok = probeBad && realGood && realPerms && derivedOk;
+                    detail = ok
+                        ? $"minOs 99.0 → 置灰（{probe.UnavailableReason}）；starter-kit 可用，权限 {real.EffectivePermissions.Count} 项"
+                        : $"probe.Usable={probe?.Usable} reason={probe?.UnavailableReason} " +
+                          $"real.Usable={real?.Usable} perms={real?.EffectivePermissions?.Count} " +
+                          $"derived={real?.DerivedPermissions?.Count}";
+                }
+                finally
+                {
+                    try { if (Directory.Exists(probeDir)) Directory.Delete(probeDir, true); } catch { }
+                }
+
+                Report("Requires", ok, detail);
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("Requires", false, ex.Message); decFail++; }
+
+            // ---- 14. SDK 自查接口 ----
+            // 原生协议模板依赖 SdkInfo.UnknownActions 把"指令名打错"变成加载期错误。
+            try
+            {
+                var missing = Aether.Sdk.SdkInfo.UnknownActions(
+                    new[] { "fs.copy", "shell.nope", "  http.get  " });
+
+                var ok = missing.Count == 1 &&
+                         string.Equals(missing[0], "shell.nope", StringComparison.OrdinalIgnoreCase) &&
+                         Aether.Sdk.SdkInfo.SupportsAction("fs.copy") &&
+                         !Aether.Sdk.SdkInfo.SupportsAction("shell.nope") &&
+                         Aether.Sdk.SdkInfo.ActionTypes.Count > 0;
+
+                Report("Sdk", ok, ok
+                    ? $"SDK {Aether.Sdk.SdkInfo.Version} · 指令集 {Aether.Sdk.SdkInfo.ActionSetVersion} · 1 个错误名被查出"
+                    : $"unknown=[{string.Join(",", missing)}] count={Aether.Sdk.SdkInfo.ActionTypes.Count}");
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("Sdk", false, ex.Message); decFail++; }
+
+            Console.WriteLine();
+            Console.WriteLine($"---- 声明式轨道：{decPass} 通过 / {decFail} 失败 ----");
+            Console.WriteLine();
+
             // ---- 走完整执行流水线 ----
             Console.WriteLine("---- 执行诊断协议（Validate → Plan → Execute → Probe）----");
             Console.WriteLine();
@@ -431,7 +938,8 @@ namespace Aether.SelfTest
 
             Console.WriteLine();
             Console.WriteLine("==================================================");
-            var allOk = fail == 0 && modFail == 0 && btyFail == 0 && optFail == 0 && report.FailCount == 0;
+            var allOk = fail == 0 && modFail == 0 && btyFail == 0 && optFail == 0
+                        && decFail == 0 && report.FailCount == 0;
             Console.WriteLine(allOk ? "  全部通过" : "  有失败项，见上");
             Console.WriteLine("==================================================");
 

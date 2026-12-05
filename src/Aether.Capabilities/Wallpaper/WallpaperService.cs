@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -28,6 +28,10 @@ namespace Aether.Capabilities.Wallpaper
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern bool SystemParametersInfo(uint uiAction, uint uiParam,
                                                         string pvParam, uint fWinIni);
+
+        /// <summary>原壁纸备份文件（D 盘，重启不被还原）。</summary>
+        public static string BackupFile =>
+            Path.Combine(AppPaths.Backup, "wallpaper", "original.json");
 
         public WallpaperService(ILogSink log = null, RegistryService reg = null)
         {
@@ -64,6 +68,140 @@ namespace Aether.Capabilities.Wallpaper
             catch { return false; }
         }
 
+        /// <summary>
+        /// 当前壁纸指向的文件是否已不存在（黑屏风险）。
+        /// 还原系统环境下高频出现：注册表被还原成死链，但文件早已不在。
+        /// </summary>
+        public bool IsCurrentBroken()
+        {
+            var cur = Current;
+            if (string.IsNullOrWhiteSpace(cur)) return false;   // 纯色背景，不算故障
+            try { return !File.Exists(cur); }
+            catch { return true; }
+        }
+
+        // ---------------------------------------------------------------- 备份 / 还原
+
+        /// <summary>
+        /// 记录"换壁纸之前"的原壁纸。幂等：已备份过就不再覆盖，
+        /// 否则重放多次会把工具自己设的壁纸当成原壁纸。
+        /// 返回 true 表示本次新写了备份。
+        /// </summary>
+        public bool BackupOriginal(bool force = false)
+        {
+            if (!force && File.Exists(BackupFile)) return false;
+
+            try
+            {
+                var cur = Current;
+                var rec = new OriginalWallpaper
+                {
+                    BackedUpAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                    Wallpaper  = cur,
+                    Existed    = !string.IsNullOrWhiteSpace(cur) && File.Exists(cur),
+                    StyleText  = _reg.GetString(Hive.HKCU, @"Control Panel\Desktop", "WallpaperStyle"),
+                    TileText   = _reg.GetString(Hive.HKCU, @"Control Panel\Desktop", "TileWallpaper"),
+                };
+
+                var dir = Path.GetDirectoryName(BackupFile);
+                if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
+
+                var tmp = BackupFile + ".tmp";
+                File.WriteAllText(tmp, Json.Serialize(rec), new System.Text.UTF8Encoding(false));
+                File.Move(tmp, BackupFile, true);
+
+                _log.Info($"已备份原壁纸：{(string.IsNullOrWhiteSpace(cur) ? "(纯色)" : cur)}");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                // 备份失败不能中断设壁纸，但要留痕
+                _log.Warn($"备份原壁纸失败：{ex.Message}");
+                return false;
+            }
+        }
+
+        /// <summary>是否已经备份过原壁纸。</summary>
+        public bool HasBackup
+        {
+            get { try { return File.Exists(BackupFile); } catch { return false; } }
+        }
+
+        /// <summary>
+        /// 还原到备份时的壁纸。备份里记录的是纯色背景就回退到纯色。
+        /// 返回 true 表示还原成功。
+        /// </summary>
+        public bool Restore()
+        {
+            if (!HasBackup)
+            {
+                _log.Warn("没有原壁纸备份，无法还原");
+                return false;
+            }
+
+            try
+            {
+                var rec = Json.Deserialize<OriginalWallpaper>(File.ReadAllText(BackupFile));
+                if (rec == null)
+                {
+                    _log.Error("原壁纸备份内容损坏");
+                    return false;
+                }
+
+                // 先恢复样式，再恢复壁纸
+                try
+                {
+                    if (!string.IsNullOrEmpty(rec.StyleText))
+                        _reg.SetString(Hive.HKCU, @"Control Panel\Desktop", "WallpaperStyle", rec.StyleText);
+                    if (!string.IsNullOrEmpty(rec.TileText))
+                        _reg.SetString(Hive.HKCU, @"Control Panel\Desktop", "TileWallpaper", rec.TileText);
+                }
+                catch (Exception ex) { _log.Warn($"恢复壁纸样式失败：{ex.Message}"); }
+
+                if (string.IsNullOrWhiteSpace(rec.Wallpaper))
+                {
+                    var okClear = Clear();
+                    if (okClear) _log.Info("已还原为纯色背景");
+                    return okClear;
+                }
+
+                if (!File.Exists(rec.Wallpaper))
+                {
+                    // 原图不在了：退回纯色比留一张死链更安全
+                    _log.Warn($"原壁纸文件已不存在，回退纯色：{rec.Wallpaper}");
+                    return Clear();
+                }
+
+                bool ok = SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, rec.Wallpaper,
+                                               SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+                if (!ok)
+                {
+                    _log.Error($"还原壁纸失败，Win32 错误码 {Marshal.GetLastWin32Error()}");
+                    return false;
+                }
+
+                if (IsApplied(rec.Wallpaper)) _log.Info($"壁纸已还原：{rec.Wallpaper}");
+                else _log.Warn("还原调用成功但读回不一致");
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _log.Error($"还原壁纸失败：{ex.Message}", ex);
+                return false;
+            }
+        }
+
+        /// <summary>原壁纸备份记录。</summary>
+        public sealed class OriginalWallpaper
+        {
+            public string BackedUpAt { get; set; }
+            public string Wallpaper  { get; set; }
+            public bool   Existed    { get; set; }
+            public string StyleText  { get; set; }
+            public string TileText   { get; set; }
+        }
+
         // ---------------------------------------------------------------- 设置
 
         /// <summary>
@@ -79,6 +217,10 @@ namespace Aether.Capabilities.Wallpaper
             }
 
             var finalPath = imagePath;
+
+            // 改之前先记下原壁纸，只记一次（幂等）。
+            // 必须在 ApplyStyle 之前，否则备份到的是工具自己写的样式。
+            BackupOriginal();
 
             try
             {

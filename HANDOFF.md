@@ -1,0 +1,327 @@
+# 迁移交接（HANDOFF）
+
+> **给新会话的 agent**：本文件是新会话接手本项目的唯一入口。你没有上一轮对话的上下文，
+> 读这一份 + [docs/11](docs/11-新需求方案-v0.6.md) 就能全速开工，不必再问用户"项目是什么"。
+>
+> 最后更新：2026-12-06 · 上一轮会话在 P1 完成后、R1–R6 开工前迁移。
+
+---
+
+## 0. 三十秒了解
+
+**银狼 · 以太工坊**（Silver Wolf · Aether Workshop，短名 `SWT`）是一个
+**Windows 7 SP1 x64 桌面工具箱**，为「每次开机被还原（冰点类）」的机房环境设计。
+
+核心形态：**免安装、双击启动、3 秒完成、幂等重放**。
+
+```
+用户开机 → 双击 SWToolbox.exe → 点「执行」→ 上一轮的所有个性化重新落地 → 结束
+```
+
+因为它跑在还原环境里，所以架构只有一条铁律：
+**只记录「意图」不记录「结果」**。C 盘每次被抹，配置和素材放 D 盘，重启后重放一遍。
+
+| 项 | 值 |
+|---|---|
+| 工作目录 | `D:\deepseekproject\P1` |
+| 分支 | `main` |
+| 技术栈 | **.NET 6.0.36 self-contained + WPF**（.NET 7+ 从未支持 Win7，.NET 8+ 要 Win10 1607+） |
+| 目标框架 | `net6.0-windows`，RID `win-x64` |
+| 目标机 | 希沃交互一体机 / Win7 SP1 / i3-i5 4-6 代 / Intel HD 4400-4600 / **4 GB RAM** / 128 GB SSD / **1920×1080** / 红外触摸 |
+| 当前版本 | Shell `0.4.2`（未升），4 个模块：美化 0.3.1 / 优化 0.4.0 / 诊断 0.1.0 / 开箱配置 0.1.0 |
+
+---
+
+## 1. 环境与构建
+
+**开发机**：Win11 build 26300，i5-13500H，15.7 GB RAM，VMware Workstation 17，无 Visual Studio。
+绿色版 SDK 在 `D:\dotnet-sdk6`（6.0.428）。
+
+```powershell
+# 构建单个项目（唯一可用的调用方式，仓库目前没有 sln）
+$env:DOTNET_ROOT="D:\dotnet-sdk6"
+& "D:\dotnet-sdk6\dotnet.exe" build <csproj> -c Debug -v q --nologo
+
+# 自测（注意运行目录是 net6.0-windows，不是 net6.0）
+cd tools\Aether.SelfTest\bin\Debug\net6.0-windows
+.\Aether.SelfTest.exe
+
+# 发布
+.\tools\publish.ps1 -Output publish/win-x64 -Zip
+```
+
+**自测程序位置陷阱**：`tools\Aether.SelfTest\bin\Debug\net6.0\` 是一个**残留的假目录**
+（早期 TargetFramework 变更留下的空壳）。真正的输出在 `net6.0-windows`。
+跑错目录的表现是「只跑 8 个能力测试，声明式测试整套静默消失」。
+
+**Win7 虚拟机**（只用于版本最终测试，见 §5.3）：
+```
+D:\vm\win7-dev\vm\win7-dev.vmx   2 vCPU（⚠️ ≥4 会 BSOD 0x5D）  3 GB RAM
+账号 aaa / 123456   机器名 WIN7DEV
+```
+部署方式：`Compress-Archive` → `copyFileFromHostToGuest` → 客户机内 `7za.exe x`。
+`vmrun start` 前台会挂住，必须 `Start-Process -PassThru`；`runProgramInGuest` 不可用。
+
+---
+
+## 2. 架构（只写接手必需的）
+
+```
+Aether.Foundation     net6.0         AppPaths / PathResolver / Json / Env / Result / Elevation
+Aether.Capabilities   net6.0         12 个能力服务（见 §2.2）
+Aether.Core           net6.0         IProtocol / ProtocolManager / ExecutionEngine / ActionRegistry
+Aether.Sdk            net6.0         第三方模块开发包（Plan builder + 指令名自查）
+Aether.Shell          net6.0-windows 宿主：SWToolbox.exe，MVVM，动态加载模块
+Aether.Protocols.*    net6.0-windows 4 个内置协议（美化 / 优化 / 诊断 / 开箱配置）
+```
+
+依赖方向：**`Foundation ← Capabilities ← Core ← Shell`**。
+Foundation / Capabilities / Core / Sdk **不得引用 WPF**。
+
+### 2.1 双轨模块
+
+| 轨道 | 形态 | 加载方式 |
+|---|---|---|
+| `native` | C# 类库实现 `IProtocol`，产出 `modules/<id>/*.dll` | `Assembly.LoadFrom` + 反射找 `IProtocol` |
+| `declarative` | 只有 `protocol.json` + `actions.json` | 由 `DeclarativeProtocol` 解释执行，**无 dll** |
+
+声明式轨道有 **27 条内置指令**（`ActionRegistry.CreateDefault()`），配 `ExprEval` 条件表达式
+与 `PathExpander` 路径占位符（`${DATA}` `${CACHE}` `${DOWNLOADS}` 等）。
+
+### 2.2 十二个能力服务
+
+`Archive` `Crypto` `Diag` `Http`（含 `MirrorService` 镜像降级）`Icon` `Image`
+`Process` `Registry`（写前自动快照）`Shell`（快捷方式 / 关联 / NotifyChanged）
+`Wallpaper` `Update`（待建）`Asset`（待建）
+
+### 2.3 权限系统（v0.5.1 起，已完成）
+
+12 个权限词 + `*`，三道闸门：
+
+1. **指令级**：`ActionRegistry.InvokeAsync` 执行前查 `Permissions.RequiredFor(type)`
+2. **参数级**：`FileActions.CheckOutOfRoots`（越界删要 `fs.write.system`）、
+   `RegistryActions.CheckHiveWrite`（写 HKLM 要 `registry.write.hklm`）
+3. **体检级**：`DeclarativeProtocol.ValidateAsync` 第 5 条，执行前就说清哪一步会被拒
+
+声明式模块的权限**从动作推导**，不是作者自述：`实际集 = 推导集 ∩ 声明集`。
+
+语义细节：未注册的协议 id → 放行（模块必须经 `ProtocolManager` 才可达）；
+权限词拼错 → `LoadError`；声明式没写 `permissions` → 用推导集 + Warn。
+
+### 2.4 关键路径
+
+| 路径 | 含义 |
+|---|---|
+| `AppPaths.Root` | `AppContext.BaseDirectory` |
+| `AppPaths.Data` | `D:\Tools\SWT\data\`（**永不进 %LOCALAPPDATA%**，C 盘会被还原） |
+| `AppPaths.Modules` | `<Root>\modules\` |
+| `AppPaths.Config` | `data\config\` |
+| `AppPaths.Backup` | `data\backup\`（注册表快照、壁纸原图基准） |
+| `AppPaths.Wallpapers` / `Icons` | `data\wallpapers\` / `data\icons\` |
+
+---
+
+## 3. 已完成（P0 + P1，代码在盘上，**未 commit、未 push**）
+
+### 3.1 P0：声明式轨道
+
+| 交付 | 文件 |
+|---|---|
+| 27 条指令注册表 | `src/Aether.Core/Execution/ActionRegistry.cs` |
+| 9 组指令实现 | `src/Aether.Core/Execution/Actions/*.cs` |
+| 条件表达式求值 | `src/Aether.Core/Execution/ExprEval.cs`（468 行） |
+| 路径占位符展开 | `src/Aether.Core/Execution/PathExpander.cs`（243 行） |
+| 声明式协议执行体 | `src/Aether.Core/Protocols/DeclarativeProtocol.cs` |
+| 计划构造器 | `src/Aether.Core/Protocols/ActionPlan.cs` |
+| 首个声明式示例 | `modules/starter-kit/`（6 个动作） |
+| PNG→多尺寸 ICO | `src/Aether.Capabilities/Image/ImageService.cs` |
+
+### 3.2 P1：权限闸门 + SDK + 模板
+
+| 交付 | 文件 |
+|---|---|
+| 权限词表与推导 | `src/Aether.Core/Execution/Permissions.cs`（268 行） |
+| 协议 SDK | `src/Aether.Sdk/`（`Aether.Sdk.props` + `SdkInfo` + `ActionPlanBuilder`） |
+| 新建协议脚手架 | `tools/new-protocol.ps1`（445 行，带 BOM） |
+| 壁纸备份/还原 | `src/Aether.Capabilities/Wallpaper/WallpaperService.cs`（`BackupOriginal` / `Restore` / `IsCurrentBroken`） |
+| `requires` 预检 | `ProtocolManager.EvaluateRequires()` → `Usable` / `UnavailableReason` |
+| 不可用态 UI | 导航置灰 + `⊙ 原因` + 「当前环境不满足运行条件」卡片 |
+
+### 3.3 验证证据（上一轮实测，可复现）
+
+```
+构建        Shell / Sdk / SelfTest 均 0 警告 0 错误
+自测        直接测试 8/0 · 模块 4/0 · 美化 5/0 · 优化 4/0 · 声明式 14/0 → 全部通过
+关键断言    ✔ Registry 27 条指令全部注册
+            ✔ PermMap 27 条指令全部有权限映射 · 12 个权限词
+            ✔ PermDeny 缺 fs.write.data 时被拒；授予后放行
+            ✔ Requires minOs 99.0 → 置灰
+            ✔ Sdk SDK 0.5.0 · 指令集 1.1.0 · 1 个错误名被查出
+            ✔ WallpaperBak 备份 1 次 · 幂等 · 目标 1753847479581.jpg · 样式 10
+UI 实测     桌面美化「作用范围：写入工具箱数据目录、访问网络、创建或修改桌面快捷方式、更换桌面壁纸」
+            开箱配置（manifest 未写 permissions）自动推出 4 项 ← 推导链路通
+            越权模块 → 校验未通过：动作超出已授予权限，执行时会被拒：net.http（访问网络）
+```
+
+### 3.4 上一轮修掉的真实事故
+
+`WallpaperService.Apply()` 原本不记录原壁纸，`Clear()` 只回纯色 → 设错一次就**没有任何回退路径**。
+上一轮把桌面指到了 `bin\...\data\cache\wp-01.jpg`，清理 data 目录后注册表成死链，桌面黑屏。
+已从 `HKCU\...\Explorer\Wallpapers\BackgroundHistoryPath1` 找到原图并还原，
+并补了 `BackupOriginal` / `Restore` / `IsCurrentBroken` 与第 27 条指令 `shell.wallpaper.restore`。
+
+**教训**：任何「改系统状态」的能力必须有配套的备份与还原，否则一次误操作就不可逆。
+
+---
+
+## 4. 待办（R1–R6）
+
+完整设计见 **[docs/11-新需求方案-v0.6.md](docs/11-新需求方案-v0.6.md)**，这里只列任务与硬边界。
+
+| # | 任务 | 一句话 | 独占文件 |
+|---|---|---|---|
+| **R1** | 优化协议重置 | 360 杀不掉是环境矛盾不是 bug；改四层「压制+共存」，顺序变 A→B→浏览器→视频→C | `Aether.Protocols.Optimize/**`、`Capabilities/Process/**`、`tools/probe-360.ps1`、`docs/06` |
+| **R2** | UI 重置 + 动效 | `docs/10` B1–B5 + 新建 `Themes/{Tokens,Controls,Effects.*}.xaml` + 把 `RenderInfo` 接进 UI | `Shell/Themes/**`、`MainWindow.xaml(.cs)`、`App.xaml(.cs)`、三个协议 `Views/*.xaml` |
+| **R3** | 本地素材 + exe 图标 | `LocalAssetService` 导入本地壁纸/图标；`IconService.ExtractFromFile` 四级回退提原生尺寸帧 | `Capabilities/Asset/**`、`Capabilities/Icon/**`、`Capabilities/Image/**` |
+| **R4** | 项目文件整理 | 建 sln（现在没有）+ `Directory.Build.props` + 素材归并 `assets/` + docs 归档 | 仓库根、`*.sln`、`.editorconfig`、`.gitignore`、`docs/archive/` |
+| **R5** | 联网更新（本体） | 下载→校验→staging→`update.cmd`（robocopy）替换→失败回滚 | `Capabilities/Update/**`、`updates.json` |
+| **R6** | 协议本体与更新分离 | `protocol.json` 加 `update` 段；`ModuleInstaller` 延迟替换（.NET 无法卸载程序集） | `Core/Modules/**`、`ProtocolManifest.cs`、4 个 `protocol.json` |
+
+**R5 与 R6 共用 `PackageInstaller` 内核，先做 R6。**
+
+**派发顺序**：
+```
+S1  R4 整理（最先，避免新文件被搬来搬去）
+    R2 第一批：Tokens + Controls + Effects 三件套（30 min，解锁其余 XAML）
+    R6 第一批：UpdateSpec + ModuleInstaller 骨架
+S2  R1 ─┐
+    R3 ─┼ 并行
+    R5 ─┘
+S3  R2 第二批：全量视觉 + 动效挂载
+S4  集成验证
+S5  0.6.0 推送（用户确认后）
+```
+
+---
+
+## 5. 硬约束（违反即返工）
+
+### 5.1 三条构建禁令（实测踩出来的）
+
+| ❌ 禁止 | 原因 |
+|---|---|
+| `InvariantGlobalization=true` | WPF 字体缓存会崩 |
+| `PublishTrimmed` | WPF 官方禁用，NETSDK1168 |
+| `PublishSingleFile` | 解压到 `%TEMP%`，还原环境每次重解压 |
+
+### 5.2 编码与平台
+
+- `.ps1` / `.csproj` / `.props` **必须 UTF-8 BOM**（Win7 的 PowerShell 5.1 会把无 BOM 的中文读成乱码）
+- 新增 `.cs` 保持**无 BOM**（与现有基线一致）
+- `global.json` 钉 SDK `6.0.100` / `rollForward: latestFeature`
+- 发布包**绝不能含 `data/`**（运行态数据不随包分发），CI 有断言
+
+### 5.3 测试分层（用户 2026-12-06 新规定）
+
+| 阶段 | 环境 | 内容 |
+|---|---|---|
+| **初级测试**（每次改动） | **本机 Win11 26300** | `dotnet build` 0/0 · `Aether.SelfTest` 全绿 · UI Automation 驱动关键路径 |
+| **集成测试**（S4） | 本机 | 四个协议各跑一次重放 · 主题漂移检查 · 触控尺寸检查 |
+| **版本最终测试**（S5） | **Win7 SP1 VM** | 启动 → 四协议 → 美化重放 → 优化重放 → **装 360 验证 R1 四层结构** |
+
+**不要再每改一行就起 VM。** 本机能验的都在本机验；VM 只做最终一关。
+
+### 5.4 设计令牌
+
+```
+以太紫 #A855F7   以太青 #22D3EE   警示粉 #F472B6   成功绿 #34D399
+底色 #0A0A10     卡片 #14141F
+```
+R2 之后这些必须全部走 `Themes/Colors.xaml` 的 key，XAML 里**不得出现 `#RRGGBB` 字面量**。
+
+### 5.5 已拒绝的设计（不要再提）
+
+| 想法 | 为什么不做 |
+|---|---|
+| 给每个能力方法加权限断言 | 能力方法不知道 `protocolId`，签名侵入太大。指令层 + 两个参数级闸门已覆盖声明式全部动作 |
+| 权限不足就拒绝加载模块 | 用户连原因都看不到。改为削权限 + Warn + `Validate` 里报 |
+| 「先告警不拦截」过渡期 | 三个内置 manifest 补齐后自测全绿，没有过渡必要 |
+| `Aether.Sdk` 做类型再导出 | Roslyn `global using` 不传播到引用者，做不到 |
+| 真热重载协议 | .NET 无法卸载程序集。只做「延迟替换 + 提示重启」 |
+
+---
+
+## 6. 模型与子 Agent
+
+**实测事实（本会话）**：
+
+```
+list_subagent_models()                     → 唯一 provider：w — WorkBuddy 网关
+list_subagent_models(provider="w")         → 唯一模型：w/deepseek-v4.1-flash
+list_subagent_models(provider="guo")       → Error: not allowed for this Session
+list_subagent_models(provider="minimax")   → Error: not allowed for this Session
+subagent(provider="guo", model="minimax-m4")
+  → Error: child LLM route "guo/minimax-m4" is not allowed for this Session;
+           without a recorded model-selection policy, explicit selection is limited to the parent route
+```
+
+**`guo` / MiniMax M4 在上一轮会话不可用，用户因此决定迁移到新会话。**
+新会话第一件事就是重测 —— 若 `guo` 已授权，美术类任务（R2 的视觉创作）派给 MiniMax M4；
+其余四个 agent 走 `w/deepseek-v4.1-flash`。
+
+**美术 agent 的任务书只发硬性要求，不发设计内容**（用户明确要求）。硬性要求原文见
+[docs/11 §8.3](11-新需求方案-v0.6.md)。不给配色、布局、风格、圆角策略、任何「应该看起来像 X」的描述。
+
+---
+
+## 7. 迁移后第一件事
+
+按顺序：
+
+1. **重测模型可用性**
+   ```
+   list_subagent_models()
+   list_subagent_models(provider="guo")
+   ```
+   可用 → 美术走 MiniMax；不可用 → 全量 flash，并把结论告诉用户。
+
+2. **确认工作树**：`git status --short` 应为 37 项左右（P0+P1 成果，未提交）。
+   如果上一轮已提交，`git log --oneline -3` 能看到对应 commit。
+
+3. **本机基线复验**（约 3 分钟，确认迁移没丢东西）
+   ```powershell
+   $env:DOTNET_ROOT="D:\dotnet-sdk6"
+   & "D:\dotnet-sdk6\dotnet.exe" build src\Aether.Shell\Aether.Shell.csproj -c Debug -v q --nologo
+   cd tools\Aether.SelfTest\bin\Debug\net6.0-windows; .\Aether.SelfTest.exe
+   ```
+   期望：0 警告 0 错误；自测 35 项全绿（8+4+5+4+14）。
+
+4. **开工 S1**：R4 整理 → R2 三件套 → R6 manifest 骨架。
+
+5. **不要做的事**：不要重新读一遍全部源码再问用户「要做什么」；不要动
+   `modules/` 下的 dll（它们是构建产物，改了没用）；不要在 R4 建 sln 之前逐项目 build 抱怨。
+
+---
+
+## 8. 已知陷阱清单（都是真踩过的）
+
+| 陷阱 | 症状 | 解法 |
+|---|---|---|
+| Windows 路径进 JSON | `\t` 被解释成 TAB，路径静默变 `<TAB>mp-decl` | JSON 里双写 `\\`；`ExprEval` 的转义只认 `\'` `\"` `\\` |
+| 模块目录长出宿主 dll | `Aether.Core.dll` 等 4 个被复制进 `modules/<id>/` | `ProjectReference Private="false"` 只管一层，必须加 `AetherSdk_StripHostAssemblies` target |
+| 跑错自测目录 | 只跑 8 个测试，声明式整套静默消失 | 用 `net6.0-windows` 目录 |
+| 测试断言写错 | 比代码错更危险，会把正确代码判成错 | 上一轮 3 个断言写错：备份未考虑已存在、`minOs:"10.0"` 在 Win11 能过、把权限名当指令名 |
+| `AutomationProperties.Name` 放 DataTemplate 里 | 不生效，可访问名是 `Aether.Shell.ViewModels.NavItemViewModel` | 移到 `ItemContainerStyle` 的 Setter |
+| `repo_publish` 到 AtomGit | 会把 `origin` 改写成 atomgit | `git remote set-url origin https://github.com/shenqidehu/aether-workshop.git` |
+| Win7 VM 给 4 vCPU | BSOD `0x5D` | 最多 2 vCPU |
+| 中文注释进 `.ps1` | Win7 PowerShell 5.1 读成乱码 | UTF-8 BOM |
+
+---
+
+## 9. 协作纪律（上一轮用户明确要求过）
+
+- 每个阶段做完**暂停汇报**，不要一路冲到底
+- **全部完成并检验后才推送**；中途只提交不 push（或都不做，等确认）
+- 交付物先行，说明在后；不问「要不要我继续」，直接给下一步
+- thinking 必须携带新信息（事实 / 推理 / 动作+原因 / 风险），不许出现纯确认词
+- 用户偏好：直接执行 > 反问；具体可复制的命令 > 泛泛描述；表格 > 段落

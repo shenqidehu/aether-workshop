@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -65,13 +65,16 @@ namespace Aether.Capabilities.Http
     {
         private readonly ILogSink _log;
         private readonly MirrorService _mirror;
+        private readonly Crypto.CryptoService _crypto;
         private readonly HttpClient _client;
         private bool _disposed;
 
-        public HttpService(ILogSink log = null, MirrorService mirror = null)
+        public HttpService(ILogSink log = null, MirrorService mirror = null,
+                           Crypto.CryptoService crypto = null)
         {
             _log = log ?? NullLogSink.Instance;
             _mirror = mirror ?? new MirrorService(_log);
+            _crypto = crypto ?? new Crypto.CryptoService(_log);
 
             var handler = new HttpClientHandler
             {
@@ -187,7 +190,7 @@ namespace Aether.Capabilities.Http
 
                                 if (!string.IsNullOrWhiteSpace(opts.ExpectedSha256))
                                 {
-                                    var actual = Crypto.CryptoService.Sha256File(toPath);
+                                    var actual = _crypto.Sha256File(toPath);
                                     if (!string.Equals(actual, opts.ExpectedSha256.Trim(),
                                                        StringComparison.OrdinalIgnoreCase))
                                     {

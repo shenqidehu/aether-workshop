@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Threading;
@@ -51,6 +51,38 @@ namespace Aether.Shell.ViewModels
             ProtocolState.NotApplied => "○",
             _ => "·"
         };
+
+        // ---- 依赖预检（P1）----
+
+        /// <summary>依赖不满足：管理员 / 系统版本 / .NET 版本 / 依赖路径。</summary>
+        public bool IsUnavailable => IsError == false && Manifest?.Usable == false;
+
+        public string UnavailableReason => Manifest?.UnavailableReason ?? string.Empty;
+
+        /// <summary>能不能点进去跑。加载失败和依赖不满足都不让跑。</summary>
+        public bool IsInteractive => !IsError && !IsUnavailable;
+
+        /// <summary>
+        /// 导航项上的一行提示：加载失败说失败原因，依赖不满足说缺什么。
+        /// 两者共用一个位置，避免侧栏堆成两行错误。
+        /// </summary>
+        public string NoticeText
+        {
+            get
+            {
+                if (IsError)
+                    return "⚠ " + (string.IsNullOrEmpty(ErrorText) ? "加载失败" : ErrorText);
+                if (IsUnavailable)
+                    return "⊙ " + (string.IsNullOrEmpty(UnavailableReason) ? "当前环境不满足运行条件" : UnavailableReason);
+                return string.Empty;
+            }
+        }
+
+        public bool HasNotice => NoticeText.Length > 0;
+
+        /// <summary>该协议会动到哪些东西，说成人话。</summary>
+        public string PermissionText =>
+            Aether.Core.Execution.Permissions.Summarize(Manifest?.EffectivePermissions);
 
         public NavItemViewModel(ProtocolManifest m)
         {
@@ -156,6 +188,9 @@ namespace Aether.Shell.ViewModels
                     OnPropertyChanged(nameof(SelectedId));
                     OnPropertyChanged(nameof(SelectedErrorText));
                     OnPropertyChanged(nameof(HasError));
+                    OnPropertyChanged(nameof(SelectedPermissionText));
+                    OnPropertyChanged(nameof(SelectedUnavailableReason));
+                    OnPropertyChanged(nameof(HasUnavailable));
                     OnPropertyChanged(nameof(HasPlaceholder));
                     OnPropertyChanged(nameof(CanRun));
                     (RunCommand as RelayCommand)?.RaiseCanExecuteChanged();
@@ -191,12 +226,14 @@ namespace Aether.Shell.ViewModels
 
         public bool HasCustomView => _currentView != null;
 
-        /// <summary>有选中项、但协议没提供界面、也不是错误态 → 显示"待实现"占位。</summary>
-        public bool HasPlaceholder => HasSelection && !HasCustomView && !HasError;
+        /// <summary>有选中项、但协议没提供界面、也不是错误/不可用态 → 显示"待实现"占位。</summary>
+        public bool HasPlaceholder => HasSelection && !HasCustomView && !HasError && !HasUnavailable;
 
         private void LoadViewFor(NavItemViewModel item)
         {
-            if (item == null || item.IsError)
+            // 加载失败 / 依赖不满足：不加载协议视图。
+            // 视图构造时会拉清单、起下载，环境不满足就让它跑等于制造半截状态。
+            if (item == null || !item.IsInteractive)
             {
                 CurrentView = null;
                 return;
@@ -244,7 +281,17 @@ namespace Aether.Shell.ViewModels
         public string SelectedSubtitle => _selectedNav?.Subtitle ?? "选择左侧的一个协议开始";
         public string SelectedId => _selectedNav?.Id ?? string.Empty;
         public string SelectedErrorText => _selectedNav?.ErrorText ?? string.Empty;
-        public bool CanRun => !IsBusy && _selectedNav != null && !_selectedNav.IsError;
+
+        /// <summary>选中协议会动到的范围，点"执行"之前就该看得见。</summary>
+        public string SelectedPermissionText => _selectedNav?.PermissionText ?? "无";
+
+        /// <summary>依赖不满足时的原因，显示在标题下方。</summary>
+        public string SelectedUnavailableReason => _selectedNav?.UnavailableReason ?? string.Empty;
+
+        public bool HasUnavailable => _selectedNav?.IsUnavailable == true;
+
+        /// <summary>加载失败和依赖不满足都不允许执行 —— 与其让它跑到一半炸，不如按钮直接灰掉。</summary>
+        public bool CanRun => !IsBusy && _selectedNav != null && _selectedNav.IsInteractive;
 
         // ---------------------------------------------------------------- 日志
 

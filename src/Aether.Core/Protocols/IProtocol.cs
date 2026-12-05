@@ -1,10 +1,12 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Aether.Capabilities.Archive;
+using Aether.Capabilities.Crypto;
 using Aether.Capabilities.Http;
 using Aether.Capabilities.Icon;
+using Aether.Capabilities.Image;
 using Aether.Capabilities.Process;
 using Aether.Capabilities.Registry;
 using Aether.Capabilities.Shell;
@@ -34,6 +36,17 @@ namespace Aether.Core.Protocols
         /// <summary>渲染信息由 Shell 层注入，Core 不引用 WPF。</summary>
         IRenderInfo Render { get; }
 
+        /// <summary>
+        /// 某协议是否被授予某个权限（词表见 <see cref="Aether.Core.Execution.Permissions"/>）。
+        ///
+        /// 语义：
+        ///   · 宿主登记过该协议 → 严格按登记的权限集判定；
+        ///   · 宿主没登记（自测、诊断中心、内置调用）→ 放行。
+        ///     因为模块必须经 ProtocolManager 加载才会出现在界面上，
+        ///     "不在册"不构成绕过途径，反而能避免把工具自己的内部调用锁死。
+        /// </summary>
+        bool Permits(string protocolId, string permission);
+
         // ---- 能力层（M2） ----
 
         RegistryService Registry { get; }
@@ -42,6 +55,22 @@ namespace Aether.Core.Protocols
         WallpaperService Wallpaper { get; }
         ProcessService Processes { get; }
         HttpService Http { get; }
+
+        // ---- 能力层扩充（v0.5.0） ----
+        // 声明式轨道的 archive.extract / fs.hash / image.convert 指令要用这些；
+        // M6 资源下载协议也依赖它们，所以不再藏在 HttpService 内部。
+
+        /// <summary>zip 解压与打包。</summary>
+        ArchiveService Archive { get; }
+
+        /// <summary>SHA256 文件指纹。</summary>
+        CryptoService Crypto { get; }
+
+        /// <summary>镜像候选解析。HttpService 内部已有一份，这里直接暴露给协议自己拼 URL。</summary>
+        MirrorService Mirror { get; }
+
+        /// <summary>图片格式互转（PNG/JPG/BMP），壁纸落盘与 image.convert 用。</summary>
+        ImageService Image { get; }
     }
 
     /// <summary>渲染能力抽象。Shell 层实现，Core 只读。</summary>
@@ -78,6 +107,12 @@ namespace Aether.Core.Protocols
 
         /// <summary>会改动系统的动作，UI 上要标红并要求二次确认。</summary>
         public bool IsRisky { get; set; }
+
+        /// <summary>
+        /// 产出该动作的协议 id。声明式协议用它展开 ${cfg.x}。
+        /// native 协议可以不管；执行引擎也不读它。
+        /// </summary>
+        public string Owner { get; set; } = string.Empty;
 
         public override string ToString() => $"{Type}: {Description}";
     }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -277,7 +277,7 @@ namespace Aether.Protocols.Diagnostics
             try
             {
                 var exe = System.Reflection.Assembly.GetEntryAssembly()?.Location;
-                var hash = string.IsNullOrEmpty(exe) ? null : Aether.Capabilities.Crypto.CryptoService.Sha256File(exe);
+                var hash = string.IsNullOrEmpty(exe) ? null : ctx.Crypto.Sha256File(exe);
                 checks.Add(CapCheck.Of("Crypto", !string.IsNullOrEmpty(hash),
                     string.IsNullOrEmpty(hash) ? "计算失败"
                         : "SHA256 " + hash.Substring(0, 16) + "… (" + Path.GetFileName(exe) + ")"));

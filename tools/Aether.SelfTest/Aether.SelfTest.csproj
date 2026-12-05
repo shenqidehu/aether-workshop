@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -25,6 +25,8 @@
     <ProjectReference Include="..\..\src\Aether.Protocols.Beautify\Aether.Protocols.Beautify.csproj" />
     <!-- 一键优化协议：只做 Validate/Plan/Probe，不 Execute（会改开发机注册表） -->
     <ProjectReference Include="..\..\src\Aether.Protocols.Optimize\Aether.Protocols.Optimize.csproj" />
+    <!-- 协议 SDK：验证模块开发者拿到的自查接口真的可用 -->
+    <ProjectReference Include="..\..\src\Aether.Sdk\Aether.Sdk.csproj" />
   </ItemGroup>
 
 </Project>
