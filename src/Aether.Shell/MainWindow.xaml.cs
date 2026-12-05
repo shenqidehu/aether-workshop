@@ -1,8 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Aether.Core.Logging;
 using Aether.Shell.ViewModels;
@@ -89,7 +90,11 @@ namespace Aether.Shell
         {
             _logExpanded = !_logExpanded;
             LogPanel.Visibility = _logExpanded ? Visibility.Visible : Visibility.Collapsed;
-            LogToggle.Content = _logExpanded ? "▾ 日志" : "▸ 日志";
+
+            // ▸ / ▾ 在 Win7 上没有字形回退，改成切 Path 的 Data
+            LogCaretGlyph.Data = (Geometry)FindResource(
+                _logExpanded ? "Geo.Caret.Down" : "Geo.Caret.Right");
+
             if (_logExpanded) ScrollLogToEnd();
         }
 

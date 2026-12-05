@@ -17,14 +17,20 @@
         <Style x:Key="NavContainer" TargetType="ListBoxItem">
             <!-- 容器级的可访问名：不改的话屏幕阅读器和 UI 自动化只会念出 ViewModel 类型名 -->
             <Setter Property="AutomationProperties.Name" Value="{Binding Name}" />
+            <Setter Property="Height" Value="{StaticResource Size.Nav.Item}" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="bd" Background="Transparent" Height="62">
+                        <Border x:Name="bd" Background="Transparent"
+                                Height="{StaticResource Size.Nav.Item}">
                             <Grid>
-                                <Border x:Name="accent" Width="3" HorizontalAlignment="Left"
-                                        Background="{StaticResource Brush.AccentBar}" Opacity="0" />
-                                <ContentPresenter Margin="22,0,14,0" VerticalAlignment="Center" />
+                                <Border x:Name="accent"
+                                        Width="{StaticResource Size.AccentBar}"
+                                        HorizontalAlignment="Left"
+                                        Background="{StaticResource Brush.AccentBar}"
+                                        Opacity="0" />
+                                <ContentPresenter Margin="{StaticResource Space.Pad.NavItem}"
+                                                  VerticalAlignment="Center" />
                             </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
@@ -44,7 +50,7 @@
         <!-- 日志级别配色 -->
         <Style x:Key="LogLevelText" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
             <Setter Property="Foreground" Value="{StaticResource Brush.TextDim}" />
             <Setter Property="Width" Value="46" />
             <Style.Triggers>
@@ -63,7 +69,7 @@
 
         <Style x:Key="LogMsgText" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="{StaticResource Font.Mono}" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
             <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
             <Style.Triggers>
@@ -81,6 +87,74 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+
+        <!-- 导航图标：Path 几何，按 Glyph 字符选形状。
+             Glyph 只是形状选择器（◈ ⚡ ⤓ ✦），不再当字形渲染 —— Win7 上无回退会变方框。
+             命中时用 StreamGeometry 画，不命中用默认菱形。 -->
+        <Style x:Key="NavGlyph" TargetType="Path">
+            <Setter Property="Width" Value="{StaticResource Size.Icon.M}" />
+            <Setter Property="Height" Value="{StaticResource Size.Icon.M}" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{StaticResource Brush.Cyan}" />
+            <Setter Property="Data" Value="{StaticResource Geo.Nav.Default}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Glyph}" Value="◈">
+                    <Setter Property="Data" Value="{StaticResource Geo.Nav.Beautify}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Glyph}" Value="⚡">
+                    <Setter Property="Data" Value="{StaticResource Geo.Nav.Optimize}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Glyph}" Value="⤓">
+                    <Setter Property="Data" Value="{StaticResource Geo.Nav.Download}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Glyph}" Value="✦">
+                    <Setter Property="Data" Value="{StaticResource Geo.Nav.Diagnostics}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 状态指示：Ellipse + Path，几何化后色值可控（已应用=绿 / 部分=黄 / 未应用=灰） -->
+        <Style x:Key="NavState" TargetType="Path">
+            <Setter Property="Width" Value="{StaticResource Size.Icon.S}" />
+            <Setter Property="Height" Value="{StaticResource Size.Icon.S}" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{StaticResource Brush.TextFaint}" />
+            <Setter Property="Data" Value="{StaticResource Geo.State.Unknown}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding State}" Value="Applied">
+                    <Setter Property="Data" Value="{StaticResource Geo.State.Applied}" />
+                    <Setter Property="Fill" Value="{StaticResource Brush.Green}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="Partial">
+                    <Setter Property="Data" Value="{StaticResource Geo.State.Partial}" />
+                    <Setter Property="Fill" Value="{StaticResource Brush.Yellow}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding State}" Value="NotApplied">
+                    <Setter Property="Data" Value="{StaticResource Geo.State.NotApplied}" />
+                    <Setter Property="Fill" Value="{StaticResource Brush.TextDim}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 占位页大符号：◇ ⊙ ✕ 全部换成 Path 几何 -->
+        <Style x:Key="PlaceholderGlyph" TargetType="Path">
+            <Setter Property="Width" Value="56" />
+            <Setter Property="Height" Value="56" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="Opacity" Value="0.6" />
+        </Style>
+
+        <!-- 日志抽屉箭头：▸ / ▾ 换成 Path 几何，展开态由 MainWindow.xaml.cs 切 Data -->
+        <Style x:Key="LogCaret" TargetType="Path">
+            <Setter Property="Width" Value="{StaticResource Size.Icon.S}" />
+            <Setter Property="Height" Value="{StaticResource Size.Icon.S}" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{StaticResource Brush.TextDim}" />
+        </Style>
     </Window.Resources>
 
     <Grid>
@@ -92,13 +166,14 @@
         <!-- 主体 -->
         <Grid Grid.Row="0">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="224" />
+                <ColumnDefinition Width="{StaticResource Length.Nav.Width}" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
             <!-- 左侧导航 -->
             <Border Grid.Column="0" Background="{StaticResource Brush.BgAlt}"
-                    BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,1,0">
+                    BorderBrush="{StaticResource Brush.Border}"
+                    BorderThickness="{StaticResource Thickness.Stroke.Accent}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -107,13 +182,16 @@
                     </Grid.RowDefinitions>
 
                     <!-- 品牌 -->
-                    <StackPanel Grid.Row="0" Margin="22,24,16,20">
+                    <StackPanel Grid.Row="0" Margin="{StaticResource Space.Pad.Page}">
                         <StackPanel Orientation="Horizontal">
-                            <Border Width="4" Height="32" Background="{StaticResource Brush.AccentBar}" />
-                            <StackPanel Margin="12,0,0,0">
+                            <Border Width="{StaticResource Size.Stroke.Bold}"
+                                    Height="32"
+                                    Background="{StaticResource Brush.AccentBar}" />
+                            <StackPanel Margin="{StaticResource Space.Margin.M}">
                                 <TextBlock Text="银狼 · 以太工坊" FontSize="18" FontWeight="Bold"
                                            Foreground="{StaticResource Brush.Text}" />
-                                <TextBlock Text="AETHER WORKSHOP" FontSize="9.5" Margin="0,3,0,0"
+                                <TextBlock Text="AETHER WORKSHOP" FontSize="9.5"
+                                           Margin="{StaticResource Space.Margin.XS}"
                                            Foreground="{StaticResource Brush.TextFaint}" />
                             </StackPanel>
                         </StackPanel>
@@ -140,20 +218,34 @@
                                                 <DataTrigger Binding="{Binding IsInteractive}" Value="False">
                                                     <Setter Property="Opacity" Value="0.42" />
                                                 </DataTrigger>
+                                                <!-- 悬停 glitch（Anim.NavHover，180 ms 结束，静止态无运行中的 Storyboard） -->
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Trigger.EnterActions>
+                                                        <BeginStoryboard Storyboard="{StaticResource Anim.NavHover}" />
+                                                    </Trigger.EnterActions>
+                                                </Trigger>
                                             </Style.Triggers>
                                         </Style>
                                     </StackPanel.Style>
-                                    <TextBlock Text="{Binding Glyph}" FontSize="17" Width="26"
-                                               VerticalAlignment="Center"
-                                               Foreground="{StaticResource Brush.Cyan}" />
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" FontSize="14.5"
+                                    <StackPanel.RenderTransform>
+                                        <TranslateTransform X="0" Y="0" />
+                                    </StackPanel.RenderTransform>
+                                    <Path Style="{StaticResource NavGlyph}"
+                                          AutomationProperties.Name="{Binding Name}" />
+                                    <StackPanel VerticalAlignment="Center"
+                                                Margin="{StaticResource Space.Margin.S}">
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontSize="{StaticResource Font.Size.Button}"
                                                    Foreground="{StaticResource Brush.Text}" />
-                                        <TextBlock Text="{Binding Subtitle}" FontSize="11" Margin="0,2,0,0"
+                                        <TextBlock Text="{Binding Subtitle}"
+                                                   FontSize="{StaticResource Font.Size.Micro}"
+                                                   Margin="{StaticResource Space.Margin.XS}"
                                                    Foreground="{StaticResource Brush.TextFaint}" />
                                         <!-- 不可用 / 加载失败的原因，只在该出现时占位 -->
-                                        <TextBlock Text="{Binding NoticeText}" FontSize="10.5"
-                                                   Margin="0,3,0,0" MaxWidth="160"
+                                        <TextBlock Text="{Binding NoticeText}"
+                                                   FontSize="{StaticResource Font.Size.Micro}"
+                                                   Margin="{StaticResource Space.Margin.XS}"
+                                                   MaxWidth="160"
                                                    TextWrapping="Wrap"
                                                    Foreground="{StaticResource Brush.Pink}">
                                             <TextBlock.Style>
@@ -168,19 +260,21 @@
                                             </TextBlock.Style>
                                         </TextBlock>
                                     </StackPanel>
-                                    <TextBlock Text="{Binding StateGlyph}" FontSize="13" Margin="10,0,0,0"
-                                               VerticalAlignment="Center"
-                                               Foreground="{StaticResource Brush.Purple}" />
+                                    <Path Style="{StaticResource NavState}"
+                                          Margin="{StaticResource Space.Margin.M}"
+                                          AutomationProperties.Name="{Binding StateText}" />
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
 
                     <!-- 底部 -->
-                    <StackPanel Grid.Row="2" Margin="22,12,16,18">
-                        <Border Style="{StaticResource HLine}" Margin="0,0,0,12" />
+                    <StackPanel Grid.Row="2" Margin="{StaticResource Space.Pad.Page}">
+                        <Border Style="{StaticResource Control.Divider.H}"
+                                Margin="{StaticResource Space.Margin.Stack}" />
                         <!-- 版本号来自程序集（MainViewModel.BuildStamp），不写死 -->
-                        <TextBlock FontSize="11" Foreground="{StaticResource Brush.TextFaint}">
+                        <TextBlock FontSize="{StaticResource Font.Size.Micro}"
+                                   Foreground="{StaticResource Brush.TextFaint}">
                             <Run Text="{Binding BuildStamp, Mode=OneWay}" /><Run Text=" · M4 一键优化" />
                         </TextBlock>
                     </StackPanel>
@@ -198,94 +292,134 @@
 
                 <!-- 环境状态条 -->
                 <Border Grid.Row="0" Background="{StaticResource Brush.BgAlt}"
-                        BorderBrush="{StaticResource Brush.Border}" BorderThickness="0,0,0,1"
-                        Padding="24,10">
+                        BorderBrush="{StaticResource Brush.Border}"
+                        BorderThickness="0,0,0,1"
+                        Padding="{StaticResource Space.Pad.Page}">
                     <StackPanel>
-                        <TextBlock Text="{Binding EnvLine1}" FontSize="12.5"
+                        <TextBlock Text="{Binding EnvLine1}"
+                                   FontSize="{StaticResource Font.Size.Caption}"
                                    Foreground="{StaticResource Brush.TextDim}" />
-                        <TextBlock Text="{Binding EnvLine2}" FontSize="11" Margin="0,3,0,0"
+                        <TextBlock Text="{Binding EnvLine2}"
+                                   FontSize="{StaticResource Font.Size.Micro}"
+                                   Margin="{StaticResource Space.Margin.XS}"
                                    Foreground="{StaticResource Brush.TextFaint}" />
                     </StackPanel>
                 </Border>
 
                 <!-- 协议标题 -->
-                <StackPanel Grid.Row="1" Margin="24,22,24,0">
-                    <TextBlock Text="{Binding SelectedTitle}" FontSize="24" FontWeight="Bold"
+                <StackPanel Grid.Row="1" Margin="{StaticResource Space.Pad.Page}">
+                    <TextBlock Text="{Binding SelectedTitle}"
+                               FontSize="{StaticResource Font.Size.Title}" FontWeight="Bold"
                                Foreground="{StaticResource Brush.Text}" />
-                    <TextBlock Text="{Binding SelectedSubtitle}" FontSize="13" Margin="0,5,0,0"
+                    <TextBlock Text="{Binding SelectedSubtitle}"
+                               FontSize="{StaticResource Font.Size.Label}"
+                               Margin="{StaticResource Space.Margin.S}"
                                Foreground="{StaticResource Brush.TextDim}" />
                     <!-- 作用范围：执行之前就该知道这个协议能碰什么 -->
-                    <TextBlock FontSize="11.5" Margin="0,8,0,0"
+                    <TextBlock FontSize="{StaticResource Font.Size.Caption}"
+                               Margin="{StaticResource Space.Margin.S}"
                                Foreground="{StaticResource Brush.TextFaint}">
                         <Run Text="作用范围：" /><Run Text="{Binding SelectedPermissionText, Mode=OneWay}" />
                     </TextBlock>
-                    <Border Height="2" Width="56" HorizontalAlignment="Left" Margin="0,14,0,0"
+                    <Border Height="{StaticResource Size.Stroke.Bold}" Width="56"
+                            HorizontalAlignment="Left" Margin="0,14,0,0"
                             Background="{StaticResource Brush.AccentBar}" />
                 </StackPanel>
 
                 <!-- 内容区 -->
-                <Grid Grid.Row="2" Margin="24,18,24,0">
+                <Grid Grid.Row="2" Margin="{StaticResource Space.Pad.Page}">
 
-                    <!-- 协议自带的界面（模块 manifest 的 view 字段） -->
+                    <!-- 协议自带的界面（模块 manifest 的 view 字段）。
+                         页面切换走 Anim.PageIn：200 ms 淡入 + 上移 8px，播完即止。 -->
                     <ContentControl Content="{Binding CurrentView}"
-                                    Visibility="{Binding HasCustomView, Converter={StaticResource BoolToVis}}" />
+                                    Visibility="{Binding HasCustomView, Converter={StaticResource BoolToVis}}"
+                                    RenderTransformOrigin="0.5,0.5">
+                        <ContentControl.RenderTransform>
+                            <TranslateTransform X="0" Y="0" />
+                        </ContentControl.RenderTransform>
+                        <ContentControl.Triggers>
+                            <EventTrigger RoutedEvent="ContentControl.Loaded">
+                                <BeginStoryboard Storyboard="{StaticResource Anim.PageIn}" />
+                            </EventTrigger>
+                        </ContentControl.Triggers>
+                    </ContentControl>
 
                     <!-- 待实现占位 -->
-                    <Border Style="{StaticResource Card}"
+                    <Border Style="{StaticResource Control.Card}"
                             Visibility="{Binding HasPlaceholder, Converter={StaticResource BoolToVis}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <TextBlock Text="◇" FontSize="52" HorizontalAlignment="Center"
-                                       Foreground="{StaticResource Brush.Purple}" Opacity="0.45" />
-                            <TextBlock Text="该协议还没有独立界面" FontSize="15" Margin="0,16,0,0"
+                            <Path Style="{StaticResource PlaceholderGlyph}"
+                                  Data="{StaticResource Geo.Placeholder.Diamond}"
+                                  Fill="{StaticResource Brush.Purple}"
+                                  AutomationProperties.Name="该协议还没有独立界面" />
+                            <TextBlock Text="该协议还没有独立界面"
+                                       FontSize="{StaticResource Font.Size.Body}"
+                                       Margin="{StaticResource Space.Margin.L}"
                                        HorizontalAlignment="Center"
                                        Foreground="{StaticResource Brush.TextDim}" />
-                            <TextBlock Text="{Binding SelectedId}" FontSize="12" Margin="0,8,0,0"
+                            <TextBlock Text="{Binding SelectedId}"
+                                       FontSize="{StaticResource Font.Size.Caption}"
+                                       Margin="{StaticResource Space.Margin.S}"
                                        HorizontalAlignment="Center"
                                        FontFamily="{StaticResource Font.Mono}"
                                        Foreground="{StaticResource Brush.TextFaint}" />
                             <TextBlock Text="仍可直接点右下角「执行」，按默认配置跑一遍"
-                                       FontSize="12" Margin="0,20,0,0"
+                                       FontSize="{StaticResource Font.Size.Caption}"
+                                       Margin="{StaticResource Space.Margin.XL}"
                                        HorizontalAlignment="Center"
                                        Foreground="{StaticResource Brush.TextFaint}" />
                         </StackPanel>
                     </Border>
 
                     <!-- 依赖不满足态：说清缺什么，而不是让"执行"按钮无缘无故灰掉 -->
-                    <Border Style="{StaticResource Card}"
+                    <Border Style="{StaticResource Control.Card}"
                             Visibility="{Binding HasUnavailable, Converter={StaticResource BoolToVis}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <TextBlock Text="⊙" FontSize="46" HorizontalAlignment="Center"
-                                       Foreground="{StaticResource Brush.Yellow}" />
-                            <TextBlock Text="当前环境不满足运行条件" FontSize="15" Margin="0,14,0,0"
+                            <Path Style="{StaticResource PlaceholderGlyph}"
+                                  Data="{StaticResource Geo.Placeholder.Warn}"
+                                  Fill="{StaticResource Brush.Yellow}"
+                                  AutomationProperties.Name="当前环境不满足运行条件" />
+                            <TextBlock Text="当前环境不满足运行条件"
+                                       FontSize="{StaticResource Font.Size.Body}"
+                                       Margin="{StaticResource Space.Margin.L}"
                                        HorizontalAlignment="Center"
                                        Foreground="{StaticResource Brush.Yellow}" />
-                            <TextBlock Text="{Binding SelectedUnavailableReason}" FontSize="12.5" Margin="0,8,0,0"
+                            <TextBlock Text="{Binding SelectedUnavailableReason}"
+                                       FontSize="{StaticResource Font.Size.Label}"
+                                       Margin="{StaticResource Space.Margin.S}"
                                        HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="520"
                                        Foreground="{StaticResource Brush.TextDim}" />
                             <TextBlock Text="该协议的 requires 声明未满足；补上依赖后重启工具箱即可恢复"
-                                       FontSize="11.5" Margin="0,18,0,0"
+                                       FontSize="{StaticResource Font.Size.Caption}"
+                                       Margin="{StaticResource Space.Margin.L}"
                                        HorizontalAlignment="Center"
                                        Foreground="{StaticResource Brush.TextFaint}" />
                         </StackPanel>
                     </Border>
 
                     <!-- 错误态 -->
-                    <Border Style="{StaticResource Card}"
+                    <Border Style="{StaticResource Control.Card}"
                             Visibility="{Binding HasError, Converter={StaticResource BoolToVis}}">
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                            <TextBlock Text="✕" FontSize="46" HorizontalAlignment="Center"
-                                       Foreground="{StaticResource Brush.Pink}" />
-                            <TextBlock Text="协议加载失败" FontSize="15" Margin="0,14,0,0"
+                            <Path Style="{StaticResource PlaceholderGlyph}"
+                                  Data="{StaticResource Geo.Placeholder.Error}"
+                                  Fill="{StaticResource Brush.Pink}"
+                                  AutomationProperties.Name="协议加载失败" />
+                            <TextBlock Text="协议加载失败"
+                                       FontSize="{StaticResource Font.Size.Body}"
+                                       Margin="{StaticResource Space.Margin.L}"
                                        HorizontalAlignment="Center"
                                        Foreground="{StaticResource Brush.Pink}" />
-                            <TextBlock Text="{Binding SelectedErrorText}" FontSize="12" Margin="0,8,0,0"
+                            <TextBlock Text="{Binding SelectedErrorText}"
+                                       FontSize="{StaticResource Font.Size.Caption}"
+                                       Margin="{StaticResource Space.Margin.S}"
                                        HorizontalAlignment="Center" TextWrapping="Wrap" MaxWidth="520"
                                        Foreground="{StaticResource Brush.TextDim}" />
                         </StackPanel>
                     </Border>
 
                     <!-- 无选择 -->
-                    <Border Style="{StaticResource Card}"
+                    <Border Style="{StaticResource Control.Card}"
                             Visibility="{Binding HasSelection, Converter={StaticResource InverseBoolToVis}}">
                         <TextBlock Text="左侧还没有可用的协议。把模块放进 modules\ 目录后重启即可。"
                                    VerticalAlignment="Center" HorizontalAlignment="Center"
@@ -294,7 +428,7 @@
                 </Grid>
 
                 <!-- 操作栏 -->
-                <Border Grid.Row="3" Padding="24,16,24,18">
+                <Border Grid.Row="3" Padding="{StaticResource Space.Pad.Page}">
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -302,16 +436,41 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding StatusText}" FontSize="12.5"
+                            <TextBlock Text="{Binding StatusText}"
+                                       FontSize="{StaticResource Font.Size.Label}"
                                        Foreground="{StaticResource Brush.Cyan}" />
-                            <TextBlock Text="{Binding BusyText}" FontSize="11" Margin="0,3,0,0"
-                                       Foreground="{StaticResource Brush.TextFaint}" />
+                            <StackPanel Orientation="Horizontal"
+                                        Margin="{StaticResource Space.Margin.XS}"
+                                        Visibility="{Binding IsBusy, Converter={StaticResource BoolToVis}}">
+                                <!-- 执行中进度条：Anim.ProgressFlow 是唯一的循环动效。
+                                     只挂在可见的那一段 Border 上 —— 外层 StackPanel 折叠时
+                                     Border 不在视觉树里，Storyboard 随之停止，静止态零开销。 -->
+                                <Border Width="{StaticResource Size.HitWide}"
+                                        Height="{StaticResource Size.Progress.Height}"
+                                        VerticalAlignment="Center"
+                                        Background="{StaticResource Brush.AccentBar}"
+                                        CornerRadius="{StaticResource Radius.Pill}"
+                                        Opacity="0.55">
+                                    <Border.Triggers>
+                                        <EventTrigger RoutedEvent="Border.Loaded">
+                                            <BeginStoryboard Storyboard="{StaticResource Anim.ProgressFlow}" />
+                                        </EventTrigger>
+                                    </Border.Triggers>
+                                </Border>
+                                <TextBlock Text="{Binding BusyText}"
+                                           FontSize="{StaticResource Font.Size.Micro}"
+                                           Margin="{StaticResource Space.Margin.S}"
+                                           VerticalAlignment="Center"
+                                           Foreground="{StaticResource Brush.TextFaint}" />
+                            </StackPanel>
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" Orientation="Horizontal">
-                            <Button Content="预演" Style="{StaticResource Button.Ghost}"
-                                    Command="{Binding DryRunCommand}" Margin="0,0,12,0" Width="100" />
-                            <Button Content="执行" Style="{StaticResource Button.Primary}"
+                            <Button Content="预演" Style="{StaticResource Control.Button.Ghost}"
+                                    Command="{Binding DryRunCommand}"
+                                    Margin="{StaticResource Space.Margin.Inline}"
+                                    Width="{StaticResource Size.HitWide}" />
+                            <Button Content="执行" Style="{StaticResource Control.Button.Primary}"
                                     Command="{Binding RunCommand}" Width="120" />
                         </StackPanel>
                     </Grid>
@@ -328,32 +487,39 @@
                     <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
 
-                <!-- 抽屉头 -->
-                <Grid Grid.Row="0" Margin="24,8,24,8">
+                <!-- 抽屉头：三个按钮全部走 Control.Button.Bar（Height = Size.Hit = 44），
+                     原来由文本决定高度，实测 21 DIP，红外触摸点不中 -->
+                <Grid Grid.Row="0" Margin="24,4,24,4">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <Button Grid.Column="0" x:Name="LogToggle" Content="▸ 日志"
-                            Background="Transparent" BorderThickness="0" Cursor="Hand"
-                            Foreground="{StaticResource Brush.TextDim}" FontSize="12.5"
-                            Padding="0" HorizontalAlignment="Left" Click="LogToggle_Click" />
+                    <Button Grid.Column="0" x:Name="LogToggle"
+                            Style="{StaticResource Control.Button.Bar}"
+                            HorizontalAlignment="Left"
+                            AutomationProperties.Name="展开或收起日志"
+                            Click="LogToggle_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <Path x:Name="LogCaretGlyph" Style="{StaticResource LogCaret}"
+                                  Data="{StaticResource Geo.Caret.Right}" />
+                            <TextBlock Text="日志" VerticalAlignment="Center"
+                                       Margin="{StaticResource Space.Margin.S}" />
+                        </StackPanel>
+                    </Button>
 
-                    <TextBlock Grid.Column="1" x:Name="LogLatest" Margin="18,0,0,0"
-                               FontFamily="{StaticResource Font.Mono}" FontSize="11.5"
+                    <TextBlock Grid.Column="1" x:Name="LogLatest"
+                               Margin="{StaticResource Space.Margin.L}"
+                               FontFamily="{StaticResource Font.Mono}"
+                               FontSize="{StaticResource Font.Size.Caption}"
                                Foreground="{StaticResource Brush.TextFaint}"
                                TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal">
-                        <Button Content="打开日志目录" Background="Transparent" BorderThickness="0"
-                                Cursor="Hand" FontSize="11.5" Padding="8,2"
-                                Foreground="{StaticResource Brush.TextDim}"
+                        <Button Content="打开日志目录" Style="{StaticResource Control.Button.Bar}"
                                 Command="{Binding OpenLogsCommand}" />
-                        <Button Content="清空" Background="Transparent" BorderThickness="0"
-                                Cursor="Hand" FontSize="11.5" Padding="8,2"
-                                Foreground="{StaticResource Brush.TextDim}"
+                        <Button Content="清空" Style="{StaticResource Control.Button.Bar}"
                                 Command="{Binding ClearLogCommand}" />
                     </StackPanel>
                 </Grid>
@@ -387,13 +553,15 @@
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Grid.Column="0" Text="{Binding TimeText}"
-                                               FontFamily="{StaticResource Font.Mono}" FontSize="11.5"
+                                               FontFamily="{StaticResource Font.Mono}"
+                                               FontSize="{StaticResource Font.Size.Caption}"
                                                Foreground="{StaticResource Brush.TextFaint}"
                                                Width="86" />
                                     <TextBlock Grid.Column="1" Text="{Binding LevelText}"
                                                Style="{StaticResource LogLevelText}" />
                                     <TextBlock Grid.Column="2" Text="{Binding Protocol}"
-                                               FontFamily="{StaticResource Font.Mono}" FontSize="11.5"
+                                               FontFamily="{StaticResource Font.Mono}"
+                                               FontSize="{StaticResource Font.Size.Caption}"
                                                Foreground="{StaticResource Brush.Purple}"
                                                Width="130" TextTrimming="CharacterEllipsis" />
                                     <TextBlock Grid.Column="3" Text="{Binding Msg}"

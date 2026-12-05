@@ -28,8 +28,17 @@
     <sys:Double x:Key="Size.Row">56</sys:Double>
     <sys:Double x:Key="Size.RowDense">48</sys:Double>
 
+    <!-- GridLength 版：ColumnDefinition.Width / RowDefinition.Height 只吃 GridLength，
+         给 sys:Double 会在运行时抛 ArgumentException（编译期查不出来） -->
+    <GridLength x:Key="Length.Nav.Width">240</GridLength>
+    <GridLength x:Key="Length.SidePanel">320</GridLength>
+
     <sys:Double x:Key="Size.ScrollBar">10</sys:Double>
     <sys:Double x:Key="Size.ScrollThumb">44</sys:Double>
+
+    <!-- 滚动条两端按钮：系统默认 17×17，红外触摸点不中，提到热区下限 -->
+    <sys:Double x:Key="Size.ScrollLine">44</sys:Double>
+    <sys:Double x:Key="Size.ScrollBar.Touch">44</sys:Double>
 
     <sys:Double x:Key="Size.Progress.Height">6</sys:Double>
     <sys:Double x:Key="Size.Loader.Dot">8</sys:Double>
@@ -48,7 +57,9 @@
     <sys:Double x:Key="Font.Size.Button">14</sys:Double>
     <sys:Double x:Key="Font.Size.Label">13</sys:Double>
     <sys:Double x:Key="Font.Size.Caption">12</sys:Double>
+    <sys:Double x:Key="Font.Size.Micro">11</sys:Double>
     <sys:Double x:Key="Font.Size.Mono">12.5</sys:Double>
+    <sys:Double x:Key="Font.Size.Tile">15</sys:Double>
 
     <!-- ==================== 间距 Space.*（标量） ==================== -->
     <sys:Double x:Key="Space.None">0</sys:Double>
@@ -73,6 +84,9 @@
     <Thickness x:Key="Space.Pad.Button">18,0</Thickness>
     <Thickness x:Key="Space.Pad.NavItem">22,0,12,0</Thickness>
     <Thickness x:Key="Space.Pad.Page">28,24</Thickness>
+    <!-- 页签：只能给左右留白。给四边都留 20 的话，Height 44 减掉 2px 下边框与 40px 内边距
+         只剩 2px 给文字，标签会被裁掉（实测「壁纸」「图标」只剩一条下划线）。 -->
+    <Thickness x:Key="Space.Pad.Tab">20,0</Thickness>
 
     <Thickness x:Key="Space.Margin.None">0</Thickness>
     <Thickness x:Key="Space.Margin.XS">4</Thickness>

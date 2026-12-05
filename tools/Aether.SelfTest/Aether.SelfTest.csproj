@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -24,6 +24,10 @@
     <ProjectReference Include="..\..\src\Aether.Protocols.Optimize\Aether.Protocols.Optimize.csproj" />
     <!-- 协议 SDK：验证模块开发者拿到的自查接口真的可用 -->
     <ProjectReference Include="..\..\src\Aether.Sdk\Aether.Sdk.csproj" />
+    <!-- 宿主 Shell：模块视图用 pack://application:,,,/SWToolbox;component/Themes/*.xaml
+         引用宿主主题，pack URI 要能解析就必须让 SWToolbox 程序集在本进程里可加载。
+         不加这条引用，CreateView 会在运行时抛 FileNotFoundException（编译期查不出来）。 -->
+    <ProjectReference Include="..\..\src\Aether.Shell\Aether.Shell.csproj" />
   </ItemGroup>
 
   <!-- ==================================================================

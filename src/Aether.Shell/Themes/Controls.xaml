@@ -178,9 +178,10 @@
 
     <!-- ==================== 滚动条 ==================== -->
 
+    <!-- 拇指只在长度方向设下限：竖条宽 10，横向设 44 会溢出轨道 -->
     <Style x:Key="Control.ScrollBar.Thumb" TargetType="Thumb">
         <Setter Property="MinHeight" Value="{StaticResource Size.ScrollThumb}" />
-        <Setter Property="MinWidth" Value="{StaticResource Size.ScrollThumb}" />
+        <Setter Property="MinWidth" Value="{StaticResource Size.ScrollBar}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
@@ -192,31 +193,60 @@
         </Setter>
     </Style>
 
+    <!-- 触摸滚动条。
+         刻意不画 PART_LineUpButton / PART_LineDownButton：系统模板里它们是 17×17，
+         红外触摸点不中。轨道两端的 RepeatButton 一并 Collapsed ——
+         Collapsed 元素不进 UI Automation 树，拇指仍按 Track 的 decrease/increase 长度定位，
+         拖动与比例都不受影响；翻页交给触摸拖动（Control.ScrollViewer.Touch 开 PanningMode）。 -->
     <Style x:Key="Control.ScrollBar" TargetType="ScrollBar">
-        <Setter Property="Width" Value="{StaticResource Size.ScrollBar}" />
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
                     <Grid Background="{TemplateBinding Background}">
-                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                        <Track x:Name="PART_Track"
+                               IsDirectionReversed="True"
+                               Minimum="{TemplateBinding Minimum}"
+                               Maximum="{TemplateBinding Maximum}"
+                               Value="{TemplateBinding Value}"
+                               ViewportSize="{TemplateBinding ViewportSize}">
                             <Track.DecreaseRepeatButton>
-                                <RepeatButton Command="ScrollBar.PageUpCommand" Opacity="0" Focusable="False" />
+                                <RepeatButton Command="ScrollBar.PageUpCommand"
+                                              Visibility="Collapsed" Focusable="False" />
                             </Track.DecreaseRepeatButton>
                             <Track.Thumb>
                                 <Thumb Style="{StaticResource Control.ScrollBar.Thumb}" />
                             </Track.Thumb>
                             <Track.IncreaseRepeatButton>
-                                <RepeatButton Command="ScrollBar.PageDownCommand" Opacity="0" Focusable="False" />
+                                <RepeatButton Command="ScrollBar.PageDownCommand"
+                                              Visibility="Collapsed" Focusable="False" />
                             </Track.IncreaseRepeatButton>
                         </Track>
                     </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Orientation" Value="Horizontal">
+                            <Setter TargetName="PART_Track" Property="IsDirectionReversed" Value="False" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Vertical">
+                <Setter Property="Width" Value="{StaticResource Size.ScrollBar}" />
+            </Trigger>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Height" Value="{StaticResource Size.ScrollBar}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
-    <!-- 触摸拖动：列表 / 网格一律套这个 ScrollViewer 样式 -->
+    <!-- 隐式样式：ListBox / ComboBox / 默认 ScrollViewer 模板里的滚动条全部换掉，
+         否则它们的系统模板仍会带 17×17 的行按钮。 -->
+    <Style TargetType="ScrollBar" BasedOn="{StaticResource Control.ScrollBar}" />
+
+    <!-- 触摸拖动：列表 / 网格一律套这个 ScrollViewer 样式。
+         竖条独占一列（Auto），内容不会被滚动条盖住。 -->
     <Style x:Key="Control.ScrollViewer.Touch" TargetType="ScrollViewer">
         <Setter Property="PanningMode" Value="VerticalOnly" />
         <Setter Property="IsManipulationEnabled" Value="True" />
@@ -227,14 +257,19 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollViewer">
                     <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                Grid.Column="0"
                                                 Margin="{TemplateBinding Padding}"
                                                 Content="{TemplateBinding Content}"
                                                 ContentTemplate="{TemplateBinding ContentTemplate}"
                                                 CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}" />
                         <ScrollBar x:Name="PART_VerticalScrollBar"
+                                   Grid.Column="1"
                                    Style="{StaticResource Control.ScrollBar}"
-                                   HorizontalAlignment="Right"
                                    Orientation="Vertical"
                                    Value="{TemplateBinding VerticalOffset}"
                                    Maximum="{TemplateBinding ScrollableHeight}"
@@ -298,5 +333,279 @@
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Fill" Value="{StaticResource Brush.TextFaint}" />
     </Style>
+
+    <!-- ==================== 日志栏按钮 ==================== -->
+
+    <!-- 日志抽屉头部的纯文字按钮：系统默认高度由文本决定（实测 21 DIP），
+         红外触摸点不中。锁到 44，热区与文字之间靠 Padding 拉开。 -->
+    <Style x:Key="Control.Button.Bar" TargetType="Button"
+           BasedOn="{StaticResource Control.Button.Ghost}">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="{StaticResource Thickness.Stroke.None}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextDim}" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Size.Caption}" />
+        <Setter Property="Height" Value="{StaticResource Size.Hit}" />
+        <Setter Property="MinWidth" Value="{StaticResource Size.Hit}" />
+        <Setter Property="Padding" Value="{StaticResource Space.Pad.S}" />
+    </Style>
+
+    <!-- ==================== 页签（RadioButton） ==================== -->
+
+    <Style x:Key="Control.Tab" TargetType="RadioButton">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Size.Button}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.TextDim}" />
+        <Setter Property="Height" Value="{StaticResource Size.Hit}" />
+        <Setter Property="MinWidth" Value="{StaticResource Size.Hit}" />
+        <Setter Property="Padding" Value="{StaticResource Space.Pad.Tab}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="bd" Background="Transparent"
+                            BorderBrush="Transparent"
+                            BorderThickness="0,0,0,2"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Brush.Purple}" />
+                            <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ==================== 填充方式胶囊（ListBoxItem） ==================== -->
+
+    <Style x:Key="Control.Chip" TargetType="ListBoxItem">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Height" Value="{StaticResource Size.Hit}" />
+        <Setter Property="MinWidth" Value="{StaticResource Size.Hit}" />
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Padding" Value="{StaticResource Space.Pad.L}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ListBoxItem">
+                    <Border x:Name="bd" Background="Transparent"
+                            BorderThickness="{StaticResource Thickness.Stroke.Hairline}"
+                            BorderBrush="{StaticResource Brush.Border}"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Brush.BorderLight}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="bd" Property="BorderBrush" Value="{StaticResource Brush.Purple}" />
+                            <Setter TargetName="bd" Property="Background" Value="{StaticResource Brush.CardActive}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ==================== 开关（CheckBox 用，模板同 Control.Switch） ==================== -->
+
+    <Style x:Key="Control.CheckBox.Switch" TargetType="CheckBox">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Size.Button}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+        <Setter Property="Width" Value="{StaticResource Size.Switch.Width}" />
+        <Setter Property="Height" Value="{StaticResource Size.Switch.Height}" />
+        <Setter Property="MinWidth" Value="{StaticResource Size.Hit}" />
+        <Setter Property="MinHeight" Value="{StaticResource Size.Hit}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="CheckBox">
+                    <Grid Background="Transparent">
+                        <Border x:Name="track"
+                                Height="{StaticResource Size.Loader.Dot}"
+                                VerticalAlignment="Center"
+                                Background="{StaticResource Brush.Border}"
+                                CornerRadius="{StaticResource Radius.Pill}" />
+                        <Ellipse x:Name="knob"
+                                 Width="{StaticResource Size.Switch.Knob}"
+                                 Height="{StaticResource Size.Switch.Knob}"
+                                 HorizontalAlignment="Left"
+                                 VerticalAlignment="Center"
+                                 Fill="{StaticResource Brush.TextDim}" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="track" Property="Background" Value="{StaticResource Brush.PurpleDark}" />
+                            <Setter TargetName="knob" Property="Fill" Value="{StaticResource Brush.Cyan}" />
+                            <Setter TargetName="knob" Property="HorizontalAlignment" Value="Right" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="track" Property="Opacity" Value="0.88" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="track" Property="Opacity" Value="0.35" />
+                            <Setter TargetName="knob" Property="Opacity" Value="0.35" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ==================== 路径输入框 ==================== -->
+
+    <Style x:Key="Control.TextBox" TargetType="TextBox">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Size.Label}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Text}" />
+        <Setter Property="Background" Value="{StaticResource Brush.InputBg}" />
+        <Setter Property="CaretBrush" Value="{StaticResource Brush.Cyan}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Thickness.Stroke.Hairline}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Border}" />
+        <Setter Property="Padding" Value="{StaticResource Space.Pad.M}" />
+        <Setter Property="Height" Value="{StaticResource Size.Hit}" />
+        <Setter Property="MinWidth" Value="{StaticResource Size.Hit}" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="TextBox">
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{StaticResource Radius.S}">
+                        <ScrollViewer x:Name="PART_ContentHost"
+                                      Margin="{TemplateBinding Padding}"
+                                      VerticalAlignment="Center"
+                                      HorizontalScrollBarVisibility="Hidden"
+                                      VerticalScrollBarVisibility="Hidden" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsFocused" Value="True">
+                            <Setter Property="BorderBrush" Value="{StaticResource Brush.Purple}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.4" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ==================== 危险操作确认浮层 ==================== -->
+
+    <!-- 危险操作的第一步：单击不生效，只把确认浮层点亮。
+         用 RadioButton 而不是 Button —— 浮层可见性靠 IsChecked 驱动，纯 XAML 即可完成
+         「点一下出浮层 → 点确认才执行」，不需要任何 .cs 业务逻辑改动。 -->
+    <Style x:Key="Control.Button.DangerTrigger" TargetType="RadioButton">
+        <Setter Property="FontFamily" Value="{StaticResource Font.Ui}" />
+        <Setter Property="FontSize" Value="{StaticResource Font.Size.Button}" />
+        <Setter Property="Foreground" Value="{StaticResource Brush.Pink}" />
+        <Setter Property="Background" Value="{StaticResource Brush.Card}" />
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Pink}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Thickness.Stroke.Bold}" />
+        <Setter Property="Padding" Value="{StaticResource Space.Pad.Button}" />
+        <Setter Property="Height" Value="{StaticResource Size.Hit}" />
+        <Setter Property="MinWidth" Value="{StaticResource Size.HitWide}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="bd"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{StaticResource Radius.M}"
+                            SnapsToDevicePixels="True">
+                        <ContentPresenter HorizontalAlignment="Center"
+                                          VerticalAlignment="Center"
+                                          Margin="{TemplateBinding Padding}" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="bd" Property="Background" Value="{StaticResource Brush.CardHover}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="bd" Property="Opacity" Value="0.35" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 遮罩：吃掉底层点击，确认/取消必须走浮层内的两个 44 热区按钮 -->
+    <Style x:Key="Control.Confirm.Scrim" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource Brush.Scrim}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="VerticalAlignment" Value="Stretch" />
+    </Style>
+
+    <Style x:Key="Control.Confirm.Card" TargetType="Border"
+           BasedOn="{StaticResource Control.Card}">
+        <Setter Property="BorderBrush" Value="{StaticResource Brush.Pink}" />
+        <Setter Property="BorderThickness" Value="{StaticResource Thickness.Stroke.Bold}" />
+        <Setter Property="Padding" Value="{StaticResource Space.Pad.XXL}" />
+        <Setter Property="MinWidth" Value="320" />
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="RenderTransformOrigin" Value="0.5,0.5" />
+        <Setter Property="RenderTransform">
+            <Setter.Value>
+                <ScaleTransform ScaleX="1" ScaleY="1" />
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ==================== 字形几何（Path，不依赖任何字体） ==================== -->
+    <!-- 视口一律 16×16。Win7 上 ◈ ⚡ ⤓ ✦ ● ◐ ○ ◇ ⊙ ✕ ▸ ▾ 没有字形回退就是方框，
+         所以导航图标、状态指示、占位大符号、日志箭头全部走这里。 -->
+
+    <!-- 导航：◈ 桌面美化（菱形环） -->
+    <StreamGeometry x:Key="Geo.Nav.Beautify">M8,1 L15,8 L8,15 L1,8 Z M8,4.5 L11.5,8 L8,11.5 L4.5,8 Z</StreamGeometry>
+    <!-- 导航：⚡ 一键优化（闪电） -->
+    <StreamGeometry x:Key="Geo.Nav.Optimize">M9.5,1 L3,9 L7.5,9 L6,15 L13,6.5 L8.5,6.5 Z</StreamGeometry>
+    <!-- 导航：⤓ 下载器（箭头 + 底托） -->
+    <StreamGeometry x:Key="Geo.Nav.Download">M7,1 L9,1 L9,8 L12.5,8 L8,13 L3.5,8 L7,8 Z M2,14 L14,14 L14,15.5 L2,15.5 Z</StreamGeometry>
+    <!-- 导航：✦ 诊断中心（四角星） -->
+    <StreamGeometry x:Key="Geo.Nav.Diagnostics">M8,1 L9.6,6.4 L15,8 L9.6,9.6 L8,15 L6.4,9.6 L1,8 L6.4,6.4 Z</StreamGeometry>
+    <!-- 导航：◇ 未知协议 -->
+    <StreamGeometry x:Key="Geo.Nav.Default">M8,2 L14,8 L8,14 L2,8 Z M8,4.6 L11.4,8 L8,11.4 L4.6,8 Z</StreamGeometry>
+
+    <!-- 状态：● 已应用（实心圆） -->
+    <StreamGeometry x:Key="Geo.State.Applied">M8,2 A6,6 0 1 1 7.99,2 Z</StreamGeometry>
+    <!-- 状态：◐ 部分应用（半圆） -->
+    <StreamGeometry x:Key="Geo.State.Partial">M8,2 A6,6 0 0 1 8,14 Z</StreamGeometry>
+    <!-- 状态：○ 未应用（空心环，奇偶填充） -->
+    <StreamGeometry x:Key="Geo.State.NotApplied">M8,2 A6,6 0 1 1 7.99,2 Z M8,4.5 A3.5,3.5 0 1 0 8,11.5 A3.5,3.5 0 1 0 8,4.5 Z</StreamGeometry>
+    <!-- 状态：· 未检测（小方块） -->
+    <StreamGeometry x:Key="Geo.State.Unknown">M6,6 L10,6 L10,10 L6,10 Z</StreamGeometry>
+
+    <!-- 占位：◇ 待实现（空心菱形） -->
+    <StreamGeometry x:Key="Geo.Placeholder.Diamond">M8,1 L15,8 L8,15 L1,8 Z M8,4.4 L11.6,8 L8,11.6 L4.4,8 Z</StreamGeometry>
+    <!-- 占位：⊙ 环境不满足（环 + 圆点） -->
+    <StreamGeometry x:Key="Geo.Placeholder.Warn">M8,1.5 A6.5,6.5 0 1 1 7.99,1.5 Z M8,3.5 A4.5,4.5 0 1 0 8,12.5 A4.5,4.5 0 1 0 8,3.5 Z M8,6 A2,2 0 1 1 7.99,6 Z</StreamGeometry>
+    <!-- 占位：✕ 加载失败（叉） -->
+    <StreamGeometry x:Key="Geo.Placeholder.Error">M2.6,4 L4,2.6 L8,6.6 L12,2.6 L13.4,4 L9.4,8 L13.4,12 L12,13.4 L8,9.4 L4,13.4 L2.6,12 L6.6,8 Z</StreamGeometry>
+
+    <!-- 日志抽屉箭头：▸ 收起 / ▾ 展开 -->
+    <StreamGeometry x:Key="Geo.Caret.Right">M5,3 L11,8 L5,13 Z</StreamGeometry>
+    <StreamGeometry x:Key="Geo.Caret.Down">M3,5 L13,5 L8,11 Z</StreamGeometry>
+
+    <!-- 播放三角（VLC 卡片图标，替换 ▶） -->
+    <StreamGeometry x:Key="Geo.Play">M4,2.5 L13,8 L4,13.5 Z</StreamGeometry>
+
 
 </ResourceDictionary>
