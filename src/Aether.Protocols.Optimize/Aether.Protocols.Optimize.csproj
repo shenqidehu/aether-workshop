@@ -20,6 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- protocol.json 的真源在本项目目录，构建时复制到输出目录 modules\one-click-optimize/。
+         ⚠ modules/ 里的那份是**产物**，直接改它会被下一次构建覆盖 ——
+         这条踩过：W6a 加的 update 段与 W7 修的权限都写在了 modules/ 里，
+         一次 build 就被这里的旧副本盖回去，而且不报任何错。 -->
     <None Update="protocol.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
