@@ -4,9 +4,6 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net6.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <LangVersion>10.0</LangVersion>
-    <Nullable>disable</Nullable>
-    <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Aether.SelfTest</RootNamespace>
     <AssemblyName>Aether.SelfTest</AssemblyName>
     <Version>0.3.0</Version>
@@ -27,6 +24,32 @@
     <ProjectReference Include="..\..\src\Aether.Protocols.Optimize\Aether.Protocols.Optimize.csproj" />
     <!-- 协议 SDK：验证模块开发者拿到的自查接口真的可用 -->
     <ProjectReference Include="..\..\src\Aether.Sdk\Aether.Sdk.csproj" />
+  </ItemGroup>
+
+  <!-- ==================================================================
+       仓库素材随构建进输出目录
+       ==================================================================
+       Catalog / ThumbService 这两组测试读的是「仓库里的素材清单」，
+       路径假设为 <输出目录>\wallpapers\ 与 <输出目录>\icons\。
+
+       这条规则以前不存在，输出目录里的素材是某次手工复制留下的残留 ——
+       一旦 bin 被清（Rebuild / 换机器 / CI 全新 checkout），
+       Catalog 测试就会莫名其妙挂掉，且报错信息（manifest.json 解析失败）
+       完全指不到真因。v0.6 把素材归并到 assets/ 时顺手补上这条规则。
+
+       目标目录名保持 wallpapers/ icons/ 不变，测试代码的路径假设不用改。
+       ================================================================== -->
+  <ItemGroup>
+    <None Include="..\..\assets\wallpapers\**\*.*">
+      <Link>wallpapers\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </None>
+    <None Include="..\..\assets\icons\**\*.*">
+      <Link>icons\%(RecursiveDir)%(Filename)%(Extension)</Link>
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </None>
   </ItemGroup>
 
 </Project>

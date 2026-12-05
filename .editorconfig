@@ -1,0 +1,39 @@
+# 银狼 · 以太工坊 —— 编辑器统一约定
+#
+# 这个文件存在的首要原因不是缩进，是编码。
+# 目标机是 Windows 7 SP1，其自带 PowerShell 5.1 对「无 BOM 的 UTF-8」按 ANSI 解码，
+# 于是 .ps1 里的中文注释会变成乱码、字符串会截断，报错信息完全看不懂。
+# 所以：脚本与项目文件一律 UTF-8 **带 BOM**，C# 源码一律 UTF-8 **无 BOM**（与现有基线一致）。
+
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+end_of_line = crlf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# ---- C#：无 BOM，与现有 100+ 个 .cs 基线保持一致 ----
+[*.cs]
+charset = utf-8
+indent_size = 4
+
+# ---- 脚本与 MSBuild 文件：必须带 BOM（Win7 PowerShell 5.1 的硬要求）----
+[*.{ps1,psm1,psd1,csproj,props,targets,sln,vcxproj}]
+charset = utf-8-bom
+
+# ---- 数据与文档：无 BOM ----
+[*.{json,md,txt,yml,yaml}]
+charset = utf-8
+indent_size = 2
+
+# ---- XAML：无 BOM，2 空格（WPF 工具链默认风格）----
+[*.xaml]
+charset = utf-8
+indent_size = 4
+
+# ---- 不要动的东西 ----
+[*.{png,jpg,jpeg,ico,gif,zip,7z,dll,exe,pdb}]
+insert_final_newline = false
+trim_trailing_whitespace = false

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -80,8 +80,37 @@ namespace Aether.Protocols.Beautify
         public static string ManifestCachePath(string kind)
             => Path.Combine(AppPaths.RepoCache, kind + ".manifest.json");
 
+        /// <summary>
+        /// 实际生效的仓库素材目录。默认取配置值；清单拉取成功后若命中回退目录，
+        /// 这里会被改写成回退目录，保证后续 AssetUrl 与清单来源一致。
+        /// </summary>
+        private readonly Dictionary<string, string> _dirOverride =
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
         private string DirFor(string kind)
-            => kind == KindIcon ? _repo.IconDir : _repo.WallpaperDir;
+            => _dirOverride.TryGetValue(kind, out var d)
+                ? d
+                : (kind == KindIcon ? _repo.IconDir : _repo.WallpaperDir);
+
+        /// <summary>
+        /// 仓库素材目录的回退链。v0.6 把素材从仓库根搬到 assets/ 下，
+        /// 旧配置文件（repo.json 里写着 wallpapers / icons）与新默认值都要能工作，
+        /// 所以双向回退：当前目录之外的另外两个候选都试一遍。
+        /// </summary>
+        private static IEnumerable<string> FallbackDirs(string kind, string current)
+        {
+            var canonical = kind == KindIcon ? "assets/icons" : "assets/wallpapers";
+            var legacy = kind == KindIcon ? "icons" : "wallpapers";
+
+            if (!string.Equals(current, canonical, StringComparison.OrdinalIgnoreCase))
+            {
+                yield return canonical;
+            }
+            if (!string.Equals(current, legacy, StringComparison.OrdinalIgnoreCase))
+            {
+                yield return legacy;
+            }
+        }
 
         public string ManifestUrl(string kind)
             => $"{_repo.RawBase}/{DirFor(kind)}/manifest.json";
@@ -107,32 +136,57 @@ namespace Aether.Protocols.Beautify
                 }
             }
 
-            try
+            // 候选目录：当前配置 → 回退链（assets/<kind> 与仓库根的旧目录）。
+            // v0.6 把素材从仓库根搬到 assets/ 下，新默认值与旧 repo.json 都要能工作，
+            // 第一个拉成功的目录即生效目录，后续 AssetUrl 跟着它走。
+            var configured = DirFor(kind);
+            var candidates = new List<string> { configured };
+            candidates.AddRange(FallbackDirs(kind, configured));
+
+            foreach (var dir in candidates)
             {
-                var bytes = await _http.GetBytesAsync(ManifestUrl(kind), MirrorService.ModeAuto, ct)
-                                       .ConfigureAwait(false);
-                if (bytes != null && bytes.Length > 0)
+                try
                 {
+                    var url = $"{_repo.RawBase}/{dir}/manifest.json";
+                    var bytes = await _http.GetBytesAsync(url, MirrorService.ModeAuto, ct)
+                                           .ConfigureAwait(false);
+
+                    if (bytes == null || bytes.Length == 0)
+                    {
+                        _log.Debug($"{kind} 清单无内容：{dir}");
+                        continue;
+                    }
+
                     var text = System.Text.Encoding.UTF8.GetString(bytes);
                     var cat = Json.Deserialize<Catalog>(text);
-                    if (cat != null && cat.Items != null && cat.Items.Count > 0)
+                    if (cat == null || cat.Items == null || cat.Items.Count == 0)
                     {
-                        Normalize(kind, cat);
-                        try
-                        {
-                            Directory.CreateDirectory(AppPaths.RepoCache);
-                            Json.SaveFile(cachePath, cat);
-                        }
-                        catch { }
-                        _log.Info($"拉取 {kind} 清单成功：{cat.Items.Count} 项");
-                        return cat;
+                        _log.Warn($"{kind} 清单格式不对或为空：{dir}");
+                        continue;
                     }
-                    _log.Warn($"{kind} 清单内容为空或格式不对");
+
+                    Normalize(kind, cat);
+                    _dirOverride[kind] = dir;
+
+                    if (!string.Equals(dir, configured, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _log.Info($"{kind} 清单命中回退目录：{dir}（配置值 {configured} 不可用）");
+                    }
+
+                    try
+                    {
+                        Directory.CreateDirectory(AppPaths.RepoCache);
+                        Json.SaveFile(cachePath, cat);
+                    }
+                    catch { }
+
+                    _log.Info($"拉取 {kind} 清单成功：{cat.Items.Count} 项");
+                    return cat;
                 }
-            }
-            catch (Exception ex)
-            {
-                _log.Warn($"拉取 {kind} 清单失败：{ex.Message}");
+                catch (Exception ex)
+                {
+                    _log.Warn($"拉取 {kind} 清单失败（{dir}）：{ex.Message}");
+                }
             }
 
             // 降级 1：过期缓存

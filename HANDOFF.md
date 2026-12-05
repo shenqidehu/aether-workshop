@@ -121,7 +121,7 @@ Foundation / Capabilities / Core / Sdk **不得引用 WPF**。
 
 ---
 
-## 3. 已完成（P0 + P1，代码在盘上，**未 commit、未 push**）
+## 3. 已完成（P0 + P1，已提交 `dc5e290`，**未推送**）
 
 ### 3.1 P0：声明式轨道
 
@@ -174,33 +174,55 @@ UI 实测     桌面美化「作用范围：写入工具箱数据目录、访问
 
 ---
 
-## 4. 待办（R1–R6）
+## 4. 待办（W 系列）
 
-完整设计见 **[docs/11-新需求方案-v0.6.md](docs/11-新需求方案-v0.6.md)**，这里只列任务与硬边界。
+**唯一主线是 [docs/12-总方案-W系列路线图.md](docs/12-总方案-W系列路线图.md)。**
+旧的 M1–M8 / P0–P4 / R1–R6 三套编号已合并为 W 编号，映射表在 docs/12 §5。
+详设分散在 docs/10（UI）、docs/11（R 系列）、docs/09（扩展），docs/12 是索引与排期。
 
-| # | 任务 | 一句话 | 独占文件 |
-|---|---|---|---|
-| **R1** | 优化协议重置 | 360 杀不掉是环境矛盾不是 bug；改四层「压制+共存」，顺序变 A→B→浏览器→视频→C | `Aether.Protocols.Optimize/**`、`Capabilities/Process/**`、`tools/probe-360.ps1`、`docs/06` |
-| **R2** | UI 重置 + 动效 | `docs/10` B1–B5 + 新建 `Themes/{Tokens,Controls,Effects.*}.xaml` + 把 `RenderInfo` 接进 UI | `Shell/Themes/**`、`MainWindow.xaml(.cs)`、`App.xaml(.cs)`、三个协议 `Views/*.xaml` |
-| **R3** | 本地素材 + exe 图标 | `LocalAssetService` 导入本地壁纸/图标；`IconService.ExtractFromFile` 四级回退提原生尺寸帧 | `Capabilities/Asset/**`、`Capabilities/Icon/**`、`Capabilities/Image/**` |
-| **R4** | 项目文件整理 | 建 sln（现在没有）+ `Directory.Build.props` + 素材归并 `assets/` + docs 归档 | 仓库根、`*.sln`、`.editorconfig`、`.gitignore`、`docs/archive/` |
-| **R5** | 联网更新（本体） | 下载→校验→staging→`update.cmd`（robocopy）替换→失败回滚 | `Capabilities/Update/**`、`updates.json` |
-| **R6** | 协议本体与更新分离 | `protocol.json` 加 `update` 段；`ModuleInstaller` 延迟替换（.NET 无法卸载程序集） | `Core/Modules/**`、`ProtocolManifest.cs`、4 个 `protocol.json` |
-
-**R5 与 R6 共用 `PackageInstaller` 内核，先做 R6。**
-
-**派发顺序**：
 ```
-S1  R4 整理（最先，避免新文件被搬来搬去）
-    R2 第一批：Tokens + Controls + Effects 三件套（30 min，解锁其余 XAML）
-    R6 第一批：UpdateSpec + ModuleInstaller 骨架
-S2  R1 ─┐
-    R3 ─┼ 并行
-    R5 ─┘
-S3  R2 第二批：全量视觉 + 动效挂载
-S4  集成验证
-S5  0.6.0 推送（用户确认后）
+v0.5.1  ✅ 已完成  扩展轨道（P0+P1，commit dc5e290）
+v0.6.0  🔨 当前    地基重构（W1–W7）
+v0.7.0            协议补齐（W8 诊断中心 / W9 素材中心）
+v1.0.0            生态与发布（W10 市场 / W11 编排 / W12 打磨）
 ```
+
+### v0.6.0 七个工作包
+
+| W | 名称 | 一句话 | 旧编号 | 独占文件 |
+|---|---|---|---|---|
+| **W1** | 项目结构整理 | 建 sln（**现在没有**）+ `Directory.Build.props` + 素材归并 `assets/` + docs 归档 | R4 | 仓库根、`*.sln`、`.editorconfig`、`.gitignore`、`docs/archive/` |
+| **W2** | UI 重置与动效 | `docs/10` B1–B5 + `Themes/{Tokens,Controls,Effects.*}.xaml` + `RenderInfo` 接线 + 字形安全 | R2 | `Shell/Themes/**`、`MainWindow.xaml(.cs)`、`App.xaml(.cs)`、三协议 `Views/*.xaml` |
+| **W3** | 配置系统 | `config.schema` 校验 + 按 schema 自动生成配置界面 | P2-a | `Core/Config/**`、`DeclarativeProtocol.cs` |
+| **W4** | 优化协议重置 | 360 从「杀进程」改「压制+共存」四层；顺序 A→B→浏览器→视频→C；失败报 `Skip` | R1（重做 M4） | `Protocols.Optimize/**`、`Capabilities/Process/**`、`tools/probe-360.ps1`、`docs/06` |
+| **W5** | 本地素材与图标提取 | `LocalAssetService` + `IconService.ExtractFromFile` 四级回退提原生尺寸帧 | R3 | `Capabilities/Asset/**`、`Capabilities/Icon/**`、`Capabilities/Image/**` |
+| **W6** | 协议包与更新器 | `protocol.json` 加 `update` 段 + `ModuleInstaller` 延迟替换 + 本体自更新 | R6 + R5 | `Core/Modules/**`、`Capabilities/Update/**`、`ProtocolManifest.cs`、`updates.json` |
+| **W7** | 权限收口 | native 私有动作纳入管辖 + 权限可撤销 + 指令表自动生成 | docs/09 §9.5 | `Core/Execution/**`、`tools/` |
+
+### 派发顺序
+
+```
+S1  三线并行（无依赖）
+    A5  W1 项目整理
+    A3  W2a 三件套（Tokens + Controls + Effects，约 30 min）
+    A4  W6a UpdateSpec + ModuleInstaller 骨架
+    → W2a 完成后广播：此后 XAML 全归 A3，A1/A2 只改 .cs
+
+S2  三线并行（依赖 W2a）
+    A1  W4 优化重置
+    A2  W5 本地素材 + exe 图标
+    A4  W6b UpdateService + PackageInstaller + update.cmd
+
+S3  收口
+    A3  W2b 全量视觉 + 动效挂载
+    A3  W3 配置系统（复用 W2 控件）
+    A1  W7 权限收口（必须等 W4 落定，两者都改 ProcessService）
+
+S4  集成验证（本机）
+S5  Win7 VM + 360 最终测试 → tag v0.6.0 → 推送（用户确认后）
+```
+
+**W7 必须在 W4 之后**：两者都改 `ProcessService`，并行会冲突。
 
 ---
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using Aether.Foundation;
@@ -118,11 +118,15 @@ namespace Aether.Protocols.Beautify
         public string Repo { get; set; } = "aether-workshop";
         public string Branch { get; set; } = "main";
 
-        /// <summary>壁纸目录（仓库内相对路径）。</summary>
-        public string WallpaperDir { get; set; } = "wallpapers";
+        /// <summary>壁纸目录（仓库内相对路径）。v0.6 起素材统一归并到 assets/ 下。</summary>
+        public string WallpaperDir { get; set; } = "assets/wallpapers";
 
-        /// <summary>图标目录（仓库内相对路径）。</summary>
-        public string IconDir { get; set; } = "icons";
+        /// <summary>图标目录（仓库内相对路径）。v0.6 起素材统一归并到 assets/ 下。</summary>
+        public string IconDir { get; set; } = "assets/icons";
+
+        // 兼容说明：v0.4.2 及更早版本把素材放在仓库根的 wallpapers/ 与 icons/。
+        // 这些版本读的是自己 data/config/repo.json 里的目录名，改仓库布局不影响它们；
+        // 但反过来，新版本遇到旧配置文件时也要能回退到旧路径 —— 见 RepoCatalogService.FallbackDirs。
 
         /// <summary>清单缓存有效期（分钟）。0 = 每次都拉。</summary>
         public int CacheMinutes { get; set; } = 60;

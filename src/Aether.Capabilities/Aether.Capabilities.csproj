@@ -2,16 +2,12 @@
 
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
-    <LangVersion>10.0</LangVersion>
-    <Nullable>disable</Nullable>
-    <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Aether.Capabilities</RootNamespace>
     <AssemblyName>Aether.Capabilities</AssemblyName>
     <Version>0.1.0</Version>
     <Company>YG</Company>
     <Product>银狼 · 以太工坊</Product>
     <Description>能力层：注册表、快捷方式、图标、壁纸、进程、下载、压缩、校验。不引用 WPF。</Description>
-    <DebugType>embedded</DebugType>
     <!-- 工具箱只跑 Windows -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>

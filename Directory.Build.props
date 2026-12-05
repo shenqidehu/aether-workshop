@@ -1,0 +1,54 @@
+﻿<Project>
+
+  <!--
+    ============================================================================
+    银狼 · 以太工坊 —— 全仓库统一构建属性
+    ============================================================================
+
+    这里只放「所有项目完全一致」的编译属性：语言版本、可空性、调试符号
+    改一处即全仓生效，避免 9 个 csproj 各写一份然后慢慢漂移。
+
+    ⚠️ 版本号刻意不在这里统一。
+       各项目的 <Version> 是「模块契约」的一部分，不是构建噪音：
+         Aether.Shell       0.4.2  ← 工具箱本体版本（CI 按它校验 tag）
+         Aether.Sdk         0.5.0  ← 第三方模块开发包版本
+         美化 / 优化 / 诊断   0.3.1 / 0.4.0 / 0.1.0  ← 各自独立发版
+       模块版本会写进 modules/<id>/protocol.json 并参与 v0.6 的更新比对，
+       统一成一个号会让「哪个模块需要更新」彻底失去判断依据。
+       要改产品版本，改 src/Aether.Shell/Aether.Shell.csproj 的 <Version>。
+
+    ⚠️ 三条禁令（见 docs/03-总体设计方案-v3.md §3.6）不在这里，也不能加：
+         ❌ InvariantGlobalization=true  → WPF 字体缓存崩溃
+         ❌ PublishTrimmed               → WPF 官方禁用 NETSDK1168
+         ❌ PublishSingleFile            → 解压 %TEMP%，还原环境每次重解压
+  -->
+
+  <PropertyGroup>
+    <!-- C# 10：.NET 6 的语言上限，也是 Win7 能用的最高技术栈 -->
+    <LangVersion>10.0</LangVersion>
+
+    <!-- 关闭可空引用类型：全仓现有代码未做 NRT 标注，打开只会淹在警告里 -->
+    <Nullable>disable</Nullable>
+
+    <!-- 关闭隐式 using：显式 using 让 Win7 兼容相关的依赖一眼可见 -->
+    <ImplicitUsings>disable</ImplicitUsings>
+
+    <!-- 调试符号内嵌进 dll：发布包少一堆 .pdb，还原环境也没有符号服务器可查 -->
+    <DebugType>embedded</DebugType>
+
+    <!-- 确定性构建：同样输入产出同样二进制，便于比对发版产物 -->
+    <Deterministic>true</Deterministic>
+
+    <!-- 中文界面：卫星资源只保留简体中文，砍掉多余的本地化子目录 -->
+    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
+
+    <!-- 不生成 XML 文档文件：没有对外 API 消费方，省掉 9 份冗余 xml -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- 仓库根路径，供构建目标与脚本复用 -->
+  <PropertyGroup>
+    <AetherRepoRoot>$(MSBuildThisFileDirectory)</AetherRepoRoot>
+  </PropertyGroup>
+
+</Project>

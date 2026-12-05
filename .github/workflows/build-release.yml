@@ -90,6 +90,16 @@ jobs:
             Write-Host '版本一致性: 通过'
           }
 
+      - name: 全量构建校验（解决方案，含自测工具）
+        shell: pwsh
+        run: |
+          # v0.6 起仓库有 AetherWorkshop.sln，先全量构建一遍：
+          # 任何一个协议模块或自测工具编译不过，都在这一步暴露，
+          # 而不是等到 publish 之后才发现产物缺模块。
+          $ErrorActionPreference = 'Stop'
+          dotnet build AetherWorkshop.sln -c Release -v q --nologo
+          if ($LASTEXITCODE -ne 0) { throw "解决方案构建失败（exit $LASTEXITCODE）" }
+
       - name: 发布（self-contained / ReadyToRun / win-x64）
         shell: pwsh
         run: |

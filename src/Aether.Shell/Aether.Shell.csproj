@@ -4,9 +4,6 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net6.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <LangVersion>10.0</LangVersion>
-    <Nullable>disable</Nullable>
-    <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Aether.Shell</RootNamespace>
     <AssemblyName>SWToolbox</AssemblyName>
     <Version>0.4.2</Version>
@@ -14,8 +11,6 @@
     <Product>银狼 · 以太工坊</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\aether.ico</ApplicationIcon>
-    <DebugType>embedded</DebugType>
-    <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>

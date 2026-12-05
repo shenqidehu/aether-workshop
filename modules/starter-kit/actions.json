@@ -15,7 +15,7 @@
       "desc": "下载默认壁纸（断网时跳过）",
       "optional": true,
       "args": {
-        "url": "${repo.raw}/wallpapers/images/wp-01.jpg",
+        "url": "${repo.raw}/assets/wallpapers/images/wp-01.jpg",
         "to": "${CACHE}\\wallpaper\\wp-01.jpg",
         "retries": 2
       }

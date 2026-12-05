@@ -3,16 +3,12 @@
   <PropertyGroup>
     <TargetFramework>net6.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
-    <LangVersion>10.0</LangVersion>
-    <Nullable>disable</Nullable>
-    <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Aether.Protocols.Optimize</RootNamespace>
     <AssemblyName>Aether.Protocol.Optimize</AssemblyName>
     <Version>0.4.0</Version>
     <Company>YG</Company>
     <Product>银狼 · 以太工坊</Product>
     <Description>一键优化协议 —— 结束 360 / 默认浏览器 / 视频关联</Description>
-    <DebugType>embedded</DebugType>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>

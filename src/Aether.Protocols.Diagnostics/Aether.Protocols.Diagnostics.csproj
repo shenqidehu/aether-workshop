@@ -2,16 +2,12 @@
 
   <PropertyGroup>
     <TargetFramework>net6.0</TargetFramework>
-    <LangVersion>10.0</LangVersion>
-    <Nullable>disable</Nullable>
-    <ImplicitUsings>disable</ImplicitUsings>
     <RootNamespace>Aether.Protocols.Diagnostics</RootNamespace>
     <AssemblyName>Aether.Protocol.Diagnostics</AssemblyName>
     <Version>0.1.0</Version>
     <Company>YG</Company>
     <Product>银狼 · 以太工坊</Product>
     <Description>诊断中心协议 —— M1 骨架版，用于验证模块加载链路</Description>
-    <DebugType>embedded</DebugType>
     <!-- 不复制依赖 dll：Aether.Core / Aether.Foundation 由主程序目录提供 -->
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
     <NoWarn>$(NoWarn);CA1416</NoWarn>

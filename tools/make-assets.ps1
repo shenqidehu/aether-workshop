@@ -1,4 +1,4 @@
-﻿# ============================================================
+# ============================================================
 #  银狼 · 以太工坊 —— 仓库资源生成
 #
 #  生成壁纸与图标的初始素材，并写出 manifest.json。
@@ -296,9 +296,9 @@ $iconSpecs = @(
 
 # ------------------------------------------------------------ 生成
 
-$wpDir = Join-Path $Root 'wallpapers'
+$wpDir = Join-Path $Root 'assets\wallpapers'
 $wpImg = Join-Path $wpDir 'images'
-$icDir = Join-Path $Root 'icons'
+$icDir = Join-Path $Root 'assets\icons'
 $icImg = Join-Path $icDir 'images'
 
 if (-not $SkipWallpapers) {
@@ -336,7 +336,7 @@ if (-not $SkipWallpapers) {
     $json = $manifest | ConvertTo-Json -Depth 6
     [System.IO.File]::WriteAllText((Join-Path $wpDir 'manifest.json'), $json,
         (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host "  写入 wallpapers/manifest.json（$($items.Count) 项）"
+    Write-Host "  写入 assets/wallpapers/manifest.json（$($items.Count) 项）"
 }
 
 if (-not $SkipIcons) {
@@ -371,7 +371,7 @@ if (-not $SkipIcons) {
     $json = $manifest | ConvertTo-Json -Depth 6
     [System.IO.File]::WriteAllText((Join-Path $icDir 'manifest.json'), $json,
         (New-Object System.Text.UTF8Encoding($false)))
-    Write-Host "  写入 icons/manifest.json（$($items.Count) 项）"
+    Write-Host "  写入 assets/icons/manifest.json（$($items.Count) 项）"
 }
 
 Write-Host ''

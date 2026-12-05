@@ -25,7 +25,7 @@ Thumbs.db
 desktop.ini
 
 # ---- 资源仓库 ----
-# wallpapers/ 与 icons/ 必须提交：它们是目标机运行时拉取的素材。
+# assets/ 必须提交：它是目标机运行时拉取的素材（v0.6 起由根级 icons/ + wallpapers/ 归并而来）。
 # 单张素材控制在 200 KB 以内，教室网络拉一整套要够快。
 *.psd
 *.ai
