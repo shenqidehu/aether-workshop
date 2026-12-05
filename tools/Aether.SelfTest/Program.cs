@@ -47,6 +47,35 @@ namespace Aether.SelfTest
             var toolboxRoot = FindToolboxRoot();
             if (toolboxRoot != null) AppPaths.SetRoot(toolboxRoot);
 
+            // ---- 命令行模式：指令表生成 / 比对（tools/gen-action-table.ps1 调这两个） ----
+            if (args != null && args.Length > 0)
+            {
+                var cmd = (args[0] ?? string.Empty).TrimStart('-', '/').ToLowerInvariant();
+                if (cmd == "gen-action-table" || cmd == "check-action-table")
+                {
+                    var target = args.Length > 1 && !string.IsNullOrWhiteSpace(args[1])
+                        ? args[1]
+                        : ActionTableGenerator.DefaultReadmePath;
+
+                    if (cmd == "check-action-table")
+                    {
+                        var okCheck = ActionTableGenerator.Check(target, out var checkErr);
+                        Console.WriteLine(okCheck
+                            ? $"✔ 指令表与生成结果逐行一致：{target}"
+                            : $"✘ {checkErr}");
+                        return okCheck ? 0 : 1;
+                    }
+
+                    if (!ActionTableGenerator.TryWriteToFile(target, out var writeErr))
+                    {
+                        Console.WriteLine("✘ 生成失败：" + writeErr);
+                        return 2;
+                    }
+                    Console.WriteLine($"✔ 已写入 {ActionCatalog.All.Count} 条指令：" + target);
+                    return 0;
+                }
+            }
+
             Console.WriteLine("==================================================");
             Console.WriteLine("  银狼 · 以太工坊 —— 能力层自测");
             Console.WriteLine("==================================================");
@@ -923,6 +952,142 @@ namespace Aether.SelfTest
                 if (ok) decPass++; else decFail++;
             }
             catch (Exception ex) { Report("PermDeny", false, ex.Message); decFail++; }
+
+            // ---- 14. 能力层断言：native 私有动作也受管辖（W7） ----
+            // 不再靠在指令表里加一行：执行链把 protocolId 压进 ProtocolScope，
+            // 能力方法内部读它。这里验证「缺权限被拒 / 有权限放行 / 文案带权限词 / 两个入口同源」。
+            try
+            {
+                var key14 = @"Software\AetherWorkshop\SelfTest\W7Scope";
+
+                bool denied;
+                string denyReason;
+                bool sameSource;
+                using (Aether.Core.Execution.ProtocolScope.Enter("__w7_scope", new[] { Permissions.NetHttp }))
+                {
+                    denied = ctx.Registry.SetString(Hive.HKCU, key14, "Probe", "should-be-denied");
+                    denyReason = PermissionGuard.DeniedReason(Permissions.RegistryWriteHkcu, "写测试键");
+                    sameSource = Aether.Core.Execution.ProtocolScope.CurrentProtocolId == "__w7_scope"
+                                 && Aether.Foundation.ProtocolScope.CurrentProtocolId == "__w7_scope";
+                }
+
+                bool granted;
+                using (Aether.Core.Execution.ProtocolScope.Enter("__w7_scope",
+                           new[] { Permissions.RegistryWriteHkcu }))
+                {
+                    granted = ctx.Registry.SetString(Hive.HKCU, key14, "Probe", "ok");
+                }
+
+                try { ctx.Registry.DeleteKey(Hive.HKCU, key14); } catch { }
+
+                // 不在任何 scope 里（UI 直调 / 独立工具）应当放行
+                var idle = PermissionGuard.Allows(Permissions.RegistryWriteHkcu);
+
+                var reasonOk = denyReason != null
+                               && denyReason.Contains("registry.write.hkcu")
+                               && denyReason.Contains("__w7_scope");
+                var ok = denied == false && granted && reasonOk && sameSource && idle;
+
+                Report("PermScope", ok, ok
+                    ? "缺 registry.write.hkcu 时能力层被拒；授予后放行；文案带权限词与协议 id"
+                    : $"denied={denied} granted={granted} same={sameSource} idle={idle} reason={denyReason}");
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("PermScope", false, ex.Message); decFail++; }
+
+            // ---- 15. 权限可撤销：覆盖表 + 重新评估 + Validate 立刻反映（W7） ----
+            try
+            {
+                var ovPath = PermissionOverrides.FilePath;
+                byte[] ovBackup = File.Exists(ovPath) ? File.ReadAllBytes(ovPath) : null;
+                var ac15 = ctx as AetherContext;
+                var savedResolver = ac15?.PermissionResolver;
+
+                var ok = false;
+                string detail = null;
+
+                try
+                {
+                    var declared = new[] { Permissions.FsWriteData, Permissions.NetHttp };
+
+                    // 覆盖表缺该项 → 按 manifest 全授（向后兼容）
+                    var noEntry = PermissionOverrides.Effective("__w7_absent", declared);
+                    var noEntryOk = noEntry.Count == declared.Length;
+
+                    // 覆盖表有该项 → 取交集
+                    PermissionOverrides.Set("__w7_pid", new[] { Permissions.FsWriteData });
+                    var inter = PermissionOverrides.Effective("__w7_pid", declared);
+                    var interOk = inter.Count == 1
+                                  && inter.Contains(Permissions.FsWriteData, StringComparer.OrdinalIgnoreCase);
+
+                    // 真实模块：撤销 starter-kit 的 desktop.wallpaper → 重新评估 → Validate 立刻报出来
+                    var pm = new ProtocolManager(log, ctx.Paths);
+                    pm.Discover();
+                    pm.Attach(ctx);
+
+                    var pid = "starter-kit";
+                    var before = pm.PermissionsOf(pid) ?? Array.Empty<string>();
+                    var beforeHas = before.Contains(Permissions.DesktopWallpaper, StringComparer.OrdinalIgnoreCase);
+
+                    PermissionOverrides.Revoke(pid, Permissions.DesktopWallpaper, before);
+                    pm.ReloadPermissions();
+                    var after = pm.PermissionsOf(pid) ?? Array.Empty<string>();
+                    var afterHas = after.Contains(Permissions.DesktopWallpaper, StringComparer.OrdinalIgnoreCase);
+
+                    var starterProto = pm.Get(pid);
+                    var vr = starterProto == null ? null : await starterProto.ValidateAsync(ctx, CancellationToken.None);
+                    var reflects = vr != null && !vr.Ok
+                                   && (vr.Message ?? string.Empty).Contains("desktop.wallpaper");
+
+                    PermissionOverrides.Reset(pid);
+                    pm.ReloadPermissions();
+                    var restored = (pm.PermissionsOf(pid) ?? Array.Empty<string>())
+                        .Contains(Permissions.DesktopWallpaper, StringComparer.OrdinalIgnoreCase);
+
+                    ok = noEntryOk && interOk && beforeHas && !afterHas && reflects && restored;
+                    detail = $"缺项全授={noEntryOk} 交集={interOk} 撤销前有={beforeHas} 撤销后无={!afterHas} " +
+                             $"Validate反映={reflects} 还原={restored}";
+                }
+                finally
+                {
+                    if (ac15 != null) ac15.PermissionResolver = savedResolver;
+                    PermissionOverrides.Reset("__w7_pid");
+                    if (ovBackup != null) File.WriteAllBytes(ovPath, ovBackup);
+                    else try { File.Delete(ovPath); } catch { }
+                }
+
+                Report("PermOverride", ok, ok
+                    ? "覆盖表缺项按全授；撤销后重新评估，Validate 立刻报缺 desktop.wallpaper"
+                    : (detail ?? "见日志"));
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("PermOverride", false, ex.Message); decFail++; }
+
+            // ---- 16. 指令表由代码生成，与 modules/README.md 逐行一致（W7） ----
+            try
+            {
+                var readme = ActionTableGenerator.DefaultReadmePath;
+                var checkerOk = ActionTableGenerator.Check(readme, out var tableErr);
+                Report("ActionTable", checkerOk, checkerOk
+                    ? $"{ActionCatalog.All.Count} 条指令，README 表段与生成结果逐行一致"
+                    : tableErr);
+                if (checkerOk) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("ActionTable", false, ex.Message); decFail++; }
+
+            // ---- 17. 指令目录与指令表双向对齐（W7） ----
+            try
+            {
+                var reg17 = ActionRegistry.CreateDefault();
+                var missing = ActionCatalog.MissingFromCatalog(reg17.Types);
+                var stale = ActionCatalog.StaleInCatalog(reg17.Types);
+                var ok = missing.Count == 0 && stale.Count == 0;
+                Report("ActionDoc", ok, ok
+                    ? $"{ActionCatalog.All.Count} 条指令的分组/说明与指令表一一对应"
+                    : $"缺说明 [{string.Join(",", missing)}]；多余登记 [{string.Join(",", stale)}]");
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("ActionDoc", false, ex.Message); decFail++; }
 
             // ---- 13. requires 预检：不满足的模块应被标成 Usable=false ----
             try

@@ -267,6 +267,10 @@ namespace Aether.Capabilities.Shell
 
         public bool SetIcon(string lnkPath, string iconPath, int index = 0)
         {
+            // W7：能力层权限断言（native 私有动作不经指令表，靠这里兜底）。
+            if (!PermissionGuard.Allow(PermissionNames.ShellShortcut, "改快捷方式图标 " + lnkPath, _log))
+                return false;
+
             try
             {
                 using var sl = ShellLink.Load(lnkPath);
@@ -285,6 +289,9 @@ namespace Aether.Capabilities.Shell
         /// <summary>把图标恢复成系统默认（清空 IconLocation）。</summary>
         public bool ResetIcon(string lnkPath)
         {
+            if (!PermissionGuard.Allow(PermissionNames.ShellShortcut, "还原快捷方式图标 " + lnkPath, _log))
+                return false;
+
             try
             {
                 using var sl = ShellLink.Load(lnkPath);
@@ -318,6 +325,9 @@ namespace Aether.Capabilities.Shell
         public bool CreateShortcut(string lnkPath, string target, string args = null,
                                    string workDir = null, string iconPath = null, int iconIndex = 0)
         {
+            if (!PermissionGuard.Allow(PermissionNames.ShellShortcut, "创建快捷方式 " + lnkPath, _log))
+                return false;
+
             try
             {
                 var dir = Path.GetDirectoryName(lnkPath);

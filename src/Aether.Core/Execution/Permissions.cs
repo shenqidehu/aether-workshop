@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Aether.Core.Protocols;
+using Aether.Foundation;
 
 namespace Aether.Core.Execution
 {
@@ -19,67 +20,44 @@ namespace Aether.Core.Execution
     public static class Permissions
     {
         // ---------------------------------------------------------------- 词表
+        //
+        // W7：词表本体已下移到 Aether.Foundation.PermissionNames。
+        // 原因是能力层（Aether.Capabilities）只引用 Foundation，而能力方法现在
+        // 要自己判权限（读 ProtocolScope），必须能引用同一批字符串常量。
+        // 这里全部转发，公开 API 一个没变 —— 自测的「12 个权限词」断言照旧成立。
 
         /// <summary>只允许在 ${DATA}/${CACHE}/${DOWNLOADS} 等工具箱自己的目录里写。</summary>
-        public const string FsWriteData = "fs.write.data";
+        public const string FsWriteData = PermissionNames.FsWriteData;
 
         /// <summary>允许写任意路径。高风险，安装类协议才需要。</summary>
-        public const string FsWriteSystem = "fs.write.system";
+        public const string FsWriteSystem = PermissionNames.FsWriteSystem;
 
-        public const string RegistryRead = "registry.read";
-        public const string RegistryWriteHkcu = "registry.write.hkcu";
+        public const string RegistryRead = PermissionNames.RegistryRead;
+        public const string RegistryWriteHkcu = PermissionNames.RegistryWriteHkcu;
 
         /// <summary>写 HKLM，隐含需要管理员。</summary>
-        public const string RegistryWriteHklm = "registry.write.hklm";
+        public const string RegistryWriteHklm = PermissionNames.RegistryWriteHklm;
 
-        public const string ProcessKill = "process.kill";
-        public const string ServiceStop = "service.stop";
-        public const string ShellShortcut = "shell.shortcut";
-        public const string ShellAssoc = "shell.assoc";
-        public const string DesktopWallpaper = "desktop.wallpaper";
-        public const string NetHttp = "net.http";
+        public const string ProcessKill = PermissionNames.ProcessKill;
+        public const string ServiceStop = PermissionNames.ServiceStop;
+        public const string ShellShortcut = PermissionNames.ShellShortcut;
+        public const string ShellAssoc = PermissionNames.ShellAssoc;
+        public const string DesktopWallpaper = PermissionNames.DesktopWallpaper;
+        public const string NetHttp = PermissionNames.NetHttp;
 
         /// <summary>需要提权。不是能力权限，而是执行前提。</summary>
-        public const string Admin = "admin";
+        public const string Admin = PermissionNames.Admin;
 
         /// <summary>通配：内置受信模块用。</summary>
-        public const string Wildcard = "*";
+        public const string Wildcard = PermissionNames.Wildcard;
 
         /// <summary>全部合法权限名。manifest 里写错名字（打错字）会被查出来。</summary>
-        public static readonly IReadOnlyList<string> All = new[]
-        {
-            FsWriteData, FsWriteSystem, RegistryRead, RegistryWriteHkcu,
-            RegistryWriteHklm, ProcessKill, ServiceStop, ShellShortcut,
-            ShellAssoc, DesktopWallpaper, NetHttp, Admin
-        };
+        public static readonly IReadOnlyList<string> All = PermissionNames.All;
 
-        private static readonly HashSet<string> Known =
-            new HashSet<string>(All.Concat(new[] { Wildcard }), StringComparer.OrdinalIgnoreCase);
-
-        public static bool IsKnown(string name)
-            => !string.IsNullOrWhiteSpace(name) && Known.Contains(name.Trim());
+        public static bool IsKnown(string name) => PermissionNames.IsKnown(name);
 
         /// <summary>给人看的中文说明，用于 UI 展示与拒绝信息。</summary>
-        public static string Describe(string name)
-        {
-            switch ((name ?? string.Empty).Trim().ToLowerInvariant())
-            {
-                case "fs.write.data":      return "写入工具箱数据目录";
-                case "fs.write.system":    return "写入系统任意位置";
-                case "registry.read":      return "读取注册表";
-                case "registry.write.hkcu": return "修改当前用户注册表";
-                case "registry.write.hklm": return "修改系统注册表（需管理员）";
-                case "process.kill":       return "结束进程";
-                case "service.stop":       return "停止系统服务（需管理员）";
-                case "shell.shortcut":     return "创建或修改桌面快捷方式";
-                case "shell.assoc":        return "修改文件关联";
-                case "desktop.wallpaper":  return "更换桌面壁纸";
-                case "net.http":           return "访问网络";
-                case "admin":              return "需要管理员权限";
-                case "*":                  return "全部权限（内置受信模块）";
-                default:                   return name;
-            }
-        }
+        public static string Describe(string name) => PermissionNames.Describe(name);
 
         // ---------------------------------------------------------------- 指令映射
 
@@ -109,8 +87,10 @@ namespace Aether.Core.Execution
             ["env.set"]         = new[] { RegistryWriteHkcu },
 
             // 桌面
-            ["shell.wallpaper"]         = new[] { DesktopWallpaper },
-            ["shell.wallpaper.restore"] = new[] { DesktopWallpaper },
+            // 换壁纸除了调 SystemParametersInfo，还要写 HKCU\Control Panel\Desktop 的样式值，
+            // 所以 W7 起如实要求 registry.write.hkcu（能力层也会独立再判一次）。
+            ["shell.wallpaper"]         = new[] { DesktopWallpaper, RegistryWriteHkcu },
+            ["shell.wallpaper.restore"] = new[] { DesktopWallpaper, RegistryWriteHkcu },
             ["shell.lnk.setIcon"]       = new[] { ShellShortcut },
             ["shell.lnk.setTarget"]     = new[] { ShellShortcut },
             ["shell.lnk.create"]        = new[] { ShellShortcut },
@@ -192,7 +172,7 @@ namespace Aether.Core.Execution
             {
                 if (string.IsNullOrWhiteSpace(raw)) continue;
                 var name = raw.Trim().ToLowerInvariant();
-                if (Known.Contains(name)) ok.Add(name);
+                if (PermissionNames.IsKnown(name)) ok.Add(name);
                 else wrong.Add(raw.Trim());
             }
 
@@ -213,13 +193,6 @@ namespace Aether.Core.Execution
 
         /// <summary>把权限列表转成一句中文，用于 UI 与日志。</summary>
         public static string Summarize(IEnumerable<string> permissions)
-        {
-            var list = (permissions ?? Enumerable.Empty<string>())
-                .Where(p => !string.IsNullOrWhiteSpace(p))
-                .Select(Describe)
-                .Distinct()
-                .ToList();
-            return list.Count == 0 ? "无" : string.Join("、", list);
-        }
+            => PermissionNames.Summarize(permissions);
     }
 }

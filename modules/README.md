@@ -1,4 +1,4 @@
-﻿# 协议目录
+# 协议目录
 
 每个子目录是一个协议（模块）。主程序启动时扫描这里，读 `protocol.json` 并加载实现。
 
@@ -149,35 +149,37 @@ modules/my-json-protocol/
 
 ### 27 条内置指令
 
-| 指令 | 主要参数 | 说明 |
-|---|---|---|
-| `fs.copy` | `from` `to` `overwrite` | 复制文件或目录 |
-| `fs.move` | `from` `to` `overwrite` | 移动/重命名 |
-| `fs.delete` | `path` `recursive` `unsafe` | 只允许删工具箱/桌面/TEMP 之下，见安全说明 |
-| `fs.ensureDir` | `path` | 建目录，已存在则跳过 |
-| `fs.hash` | `path` `sha256?` | 算 SHA256；给了 `sha256` 就顺便校验 |
-| `http.get` | `url` `to` `sha256?` `retries` `mirror` | 镜像链 + 断点续传；已存在且校验通过则跳过 |
-| `http.multi` | `items[]` | 串行下多个 |
-| `archive.extract` | `zip` `dest` `filter?` `stripTopLevel` | 自动剥 GitHub 压缩包的顶层目录 |
-| `reg.set` | `hive` `key` `name?` `value` `type` | `type`: string / expandString / dword / default |
-| `reg.delete` | `hive` `key` `name?` | 不给 `name` 就删整项 |
-| `reg.read` | `hive` `key` `name?` | 结果进日志 |
-| `assoc.set` | `progId` `exe` `extensions[]` `args?` `cleanUserChoice` | 文件关联，自动清 UserChoice |
-| `browser.default` | `exe` `schemes[]` `args?` `progId?` | 默认浏览器 |
-| `env.set` | `name` `value` `scope` | 写注册表后广播 `WM_SETTINGCHANGE` |
-| `shell.wallpaper` | `path` `style` | style: fill/fit/stretch/center/tile |
-| `shell.wallpaper.restore` | `force?` | 还原成首次换壁纸之前的样子；`force: true` 重新记录当前壁纸为基准 |
-| `shell.lnk.setIcon` | `lnk` `icon` `index` | PNG 会自动转 ICO |
-| `shell.lnk.setTarget` | `lnk` `target` `args?` `workDir?` | |
-| `shell.lnk.create` | `lnk` `target` `args?` `icon?` `description?` | |
-| `shell.notify` | `scope` `path?` | scope: assoc / item / directory |
-| `icon.convert` | `from` `to` `sizes[]` | PNG → 多尺寸 ICO |
-| `image.convert` | `from` `to` `quality?` `maxWidth?` | PNG/JPG/BMP 互转，可缩放 |
-| `proc.kill` | `names[]` `retries` | 四级降级（Kill → taskkill /t → sc stop → 引导） |
-| `proc.wait` | `names[]` `timeoutMs` | |
-| `proc.list` | `names[]?` | 结果进日志 |
-| `service.stop` | `names[]` | 需管理员 |
-| `diag.snapshot` | `out?` | 写一份环境快照 JSON |
+<!-- BEGIN:action-table （由 ActionTableGenerator 生成，不要手改） -->
+| 指令 | 主要参数 | 权限 | 分组 | 说明 |
+|---|---|---|---|---|
+| `fs.copy` | `from` `to` `overwrite` | `fs.write.data` | 文件系统 | 复制文件或目录 |
+| `fs.move` | `from` `to` `overwrite` | `fs.write.data` | 文件系统 | 移动或重命名 |
+| `fs.delete` | `path` `recursive` `unsafe` | `fs.write.data` | 文件系统 | 只允许删工具箱、桌面、TEMP 之下，见安全说明 |
+| `fs.ensureDir` | `path` | `fs.write.data` | 文件系统 | 建目录，已存在则跳过 |
+| `fs.hash` | `path` `sha256?` | — | 文件系统 | 算 SHA256；给了 sha256 就顺便校验 |
+| `http.get` | `url` `to` `sha256?` `retries` `mirror` | `net.http` | 网络 | 镜像链 + 断点续传；已存在且校验通过则跳过 |
+| `http.multi` | `items[]` | `net.http` | 网络 | 串行下多个 |
+| `archive.extract` | `zip` `dest` `filter?` `stripTopLevel` | `fs.write.data` | 压缩 | 自动剥 GitHub 压缩包的顶层目录 |
+| `reg.set` | `hive` `key` `name?` `value` `type` | `registry.write.hkcu` | 注册表与关联 | type：string / expandString / dword / default |
+| `reg.delete` | `hive` `key` `name?` | `registry.write.hkcu` | 注册表与关联 | 不给 name 就删整项 |
+| `reg.read` | `hive` `key` `name?` | `registry.read` | 注册表与关联 | 结果进日志 |
+| `assoc.set` | `progId` `exe` `extensions[]` `args?` `cleanUserChoice` | `shell.assoc` `registry.write.hkcu` | 注册表与关联 | 文件关联，自动清 UserChoice |
+| `browser.default` | `exe` `schemes[]` `args?` `progId?` | `registry.write.hkcu` | 注册表与关联 | 默认浏览器 |
+| `env.set` | `name` `value` `scope` | `registry.write.hkcu` | 注册表与关联 | 写注册表后广播 WM_SETTINGCHANGE |
+| `shell.wallpaper` | `path` `style` | `desktop.wallpaper` `registry.write.hkcu` | 桌面与图标 | style：fill / fit / stretch / center / tile |
+| `shell.wallpaper.restore` | `force?` | `desktop.wallpaper` `registry.write.hkcu` | 桌面与图标 | 还原成首次换壁纸之前的样子；force=true 重新记录当前壁纸为基准 |
+| `shell.lnk.setIcon` | `lnk` `icon` `index` | `shell.shortcut` | 桌面与图标 | PNG 会自动转 ICO |
+| `shell.lnk.setTarget` | `lnk` `target` `args?` `workDir?` | `shell.shortcut` | 桌面与图标 | 改快捷方式指向 |
+| `shell.lnk.create` | `lnk` `target` `args?` `icon?` `description?` | `shell.shortcut` | 桌面与图标 | 新建快捷方式 |
+| `shell.notify` | `scope` `path?` | — | 桌面与图标 | scope：assoc / item / directory |
+| `icon.convert` | `from` `to` `sizes[]` | `fs.write.data` | 桌面与图标 | PNG 转多尺寸 ICO |
+| `image.convert` | `from` `to` `quality?` `maxWidth?` | `fs.write.data` | 图片 | PNG / JPG / BMP 互转，可缩放 |
+| `proc.kill` | `names[]` `retries` | `process.kill` | 进程与服务 | 四级降级（Kill → taskkill /t → sc stop → 引导） |
+| `proc.wait` | `names[]` `timeoutMs` | — | 进程与服务 | 等进程退出，超时即失败 |
+| `proc.list` | `names[]?` | — | 进程与服务 | 结果进日志 |
+| `service.stop` | `names[]` | `service.stop` `admin` | 进程与服务 | 需管理员 |
+| `diag.snapshot` | `out?` | `fs.write.data` | 诊断 | 写一份环境快照 JSON |
+<!-- END:action-table -->
 
 ### 路径变量
 

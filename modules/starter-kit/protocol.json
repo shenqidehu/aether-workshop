@@ -28,7 +28,8 @@
     "fs.write.data",
     "net.http",
     "desktop.wallpaper",
-    "shell.shortcut"
+    "shell.shortcut",
+    "registry.write.hkcu"
   ],
   "config": {
     "schema": ""

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -26,7 +26,11 @@ namespace Aether.Capabilities.Process
         public int Remaining { get; set; }
         public string Method { get; set; }
         public string Message { get; set; }
-        public bool Ok => Remaining == 0;
+
+        /// <summary>W7：被权限闸门拒绝（不是"没找到"，也不是"被自保护拦住"）。</summary>
+        public bool Denied { get; set; }
+
+        public bool Ok => Remaining == 0 && !Denied;
     }
 
     /// <summary>
@@ -163,6 +167,19 @@ namespace Aether.Capabilities.Process
         public KillResult KillOne(string name, int retries = 2)
         {
             var res = new KillResult { Name = name };
+
+            // W7：能力层权限断言。proc.kill 指令已有指令级闸门，
+            // 这里兜的是 native 协议直接调 ctx.Processes 的路径。
+            var denyReason = PermissionGuard.DeniedReason(PermissionNames.ProcessKill, $"结束进程 {name}");
+            if (denyReason != null)
+            {
+                _log.Warn(denyReason);
+                res.Denied = true;
+                res.Method = "denied";
+                res.Message = denyReason;
+                return res;
+            }
+
             var found = Find(name);
             res.Found = found.Count;
 
@@ -267,6 +284,9 @@ namespace Aether.Capabilities.Process
 
         public bool StopService(string serviceName)
         {
+            if (!PermissionGuard.Allow(PermissionNames.ServiceStop, $"停止服务 {serviceName}", _log))
+                return false;
+
             try
             {
                 var psi = new ProcessStartInfo("sc", $"stop \"{serviceName}\"")
@@ -330,6 +350,11 @@ namespace Aether.Capabilities.Process
         {
             if (string.IsNullOrWhiteSpace(name)) return false;
 
+            // W7：改服务启动方式属于"服务控制"，与 sc stop 同一门权限。
+            if (!PermissionGuard.Allow(PermissionNames.ServiceStop,
+                    $"改服务 {name} 的启动方式为 {mode}", _log))
+                return false;
+
             var numeric = ParseStartValue(mode, out var keyword);
 
             var scOk = RunTool("sc", $"config \"{name}\" start= {keyword}", 6000, out var scOut);
@@ -375,6 +400,11 @@ namespace Aether.Capabilities.Process
             var image = (exe ?? string.Empty).Trim();
             if (image.Length == 0) return false;
             if (!image.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) image += ".exe";
+
+            // W7：IFEO 键在 HKLM\SOFTWARE 下，按"修改系统注册表"判权限。
+            if (!PermissionGuard.Allow(PermissionNames.RegistryWriteHklm,
+                    $"写 IFEO 压制 {image}", _log))
+                return false;
 
             var dbg = string.IsNullOrWhiteSpace(debugger)
                 ? @"%SystemRoot%\System32\systray.exe"

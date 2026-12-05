@@ -29,7 +29,8 @@
     "registry.write.hkcu",
     "registry.write.hklm",
     "process.kill",
-    "shell.assoc"
+    "shell.assoc",
+    "service.stop"
   ],
   "config": {
     "schema": ""

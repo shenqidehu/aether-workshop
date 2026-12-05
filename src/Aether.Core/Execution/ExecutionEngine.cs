@@ -65,6 +65,13 @@ namespace Aether.Core.Execution
             _log = log;
         }
 
+        /// <summary>
+        /// 取某协议当前的授予集，供 <see cref="ProtocolScope"/> 使用。
+        /// 返回 null = 不受管辖（没注入权限解析器、或该协议没登记）。
+        /// </summary>
+        private static IReadOnlyCollection<string> ResolveGranted(IContext ctx, string protocolId)
+            => ctx is AetherContext ac ? ac.GrantedFor(protocolId) : null;
+
         public async Task<ExecutionReport> RunAsync(
             IProtocol protocol,
             IContext ctx,
@@ -166,7 +173,15 @@ namespace Aether.Core.Execution
                 ActionResult ar;
                 try
                 {
-                    ar = await protocol.ExecuteAsync(action, ctx, progress, ct).ConfigureAwait(false);
+                    // W7：把「当前协议 + 授予集」压进异步上下文。
+                    // 能力层的高风险方法（壁纸 / 注册表写 / 进程结束 / 快捷方式）
+                    // 靠它判定权限，从而让 native 协议的私有动作也受管辖 ——
+                    // 这些动作不走指令表，原来的闸门拦不到。
+                    var granted = ResolveGranted(ctx, pid);
+                    using (ProtocolScope.Enter(pid, granted))
+                    {
+                        ar = await protocol.ExecuteAsync(action, ctx, progress, ct).ConfigureAwait(false);
+                    }
                     if (ar == null) ar = ActionResult.Success();
                 }
                 catch (OperationCanceledException)

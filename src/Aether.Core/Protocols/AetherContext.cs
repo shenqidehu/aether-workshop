@@ -195,6 +195,21 @@ namespace Aether.Core.Protocols
             }
             return false;
         }
+
+        /// <summary>
+        /// 某协议当前的授予集，供执行链压进 <see cref="Aether.Foundation.ProtocolScope"/>。
+        /// 返回 null 表示"不受管辖"（没注入解析器、或该协议没登记）。
+        ///
+        /// W7 新增。IContext 接口不变 —— 只有默认实现 <see cref="AetherContext"/> 提供这个方法，
+        /// 执行链按类型判断取用。
+        /// </summary>
+        public IReadOnlyCollection<string> GrantedFor(string protocolId)
+        {
+            var resolver = PermissionResolver;
+            if (resolver == null || string.IsNullOrWhiteSpace(protocolId)) return null;
+            try { return resolver(protocolId); }
+            catch { return null; }
+        }
     }
 
     /// <summary>把 Core 的 LogService 适配成 Foundation 的 ILogSink。</summary>

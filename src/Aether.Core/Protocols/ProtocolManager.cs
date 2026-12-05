@@ -181,6 +181,18 @@ namespace Aether.Core.Protocols
         }
 
         /// <summary>
+        /// 重新评估全部协议的授予集（含用户授权覆盖表），不需要重启、不重新加载 dll。
+        ///
+        /// 权限管理页撤销某项权限后调它 —— 下一次 Validate / Execute 立刻按新授予集判。
+        /// </summary>
+        public void ReloadPermissions()
+        {
+            EvaluatePermissions();
+            _log.Info($"权限已重新评估：{_permissions.Count} 个协议" +
+                      (PermissionOverrides.Load().Count > 0 ? "（含用户覆盖表）" : ""));
+        }
+
+        /// <summary>
         /// 把权限解析器接到上下文上。Shell 在 Discover 之后、跑协议之前调一次。
         /// 不调用的话上下文的 Permits 一律放行（回退到 v0.5.0 之前的行为）。
         /// </summary>
@@ -248,6 +260,19 @@ namespace Aether.Core.Protocols
                 {
                     effective = declared;
                 }
+
+                // W7：再叠一层用户授权覆盖表（data\config\permissions.json）。
+                // 覆盖表里没有该协议 id → Effective 原样返回（向后兼容，老配置不受影响）；
+                // 有该 id → 与上面算出的声明集取交集，被撤掉的权限执行时会被拒。
+                var beforeOverride = effective.ToList();
+                var afterOverride = PermissionOverrides.Effective(m.Id, beforeOverride);
+                if (afterOverride.Count != beforeOverride.Count)
+                {
+                    var revoked = Permissions.Missing(beforeOverride, afterOverride);
+                    _log.Info($"协议 {m.Id} 的用户授权撤销了 {revoked.Count} 项权限：" +
+                              Permissions.Summarize(revoked));
+                }
+                effective = afterOverride;
 
                 m.EffectivePermissions = effective;
                 _permissions[m.Id] = effective;

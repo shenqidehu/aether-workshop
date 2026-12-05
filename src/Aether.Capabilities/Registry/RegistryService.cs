@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -47,6 +47,23 @@ namespace Aether.Capabilities.Registry
         public RegistryService(ILogSink log = null)
         {
             _log = log;
+        }
+
+        // ---------------------------------------------------------------- 权限（W7）
+
+        /// <summary>
+        /// Hive → 写权限词。HKLM / HKCR 需要 <c>registry.write.hklm</c>，其余按当前用户判。
+        /// </summary>
+        private static string WritePermissionFor(Hive hive)
+        {
+            switch (hive)
+            {
+                case Hive.HKLM:
+                case Hive.HKCR:
+                    return PermissionNames.RegistryWriteHklm;
+                default:
+                    return PermissionNames.RegistryWriteHkcu;
+            }
         }
 
         // ---------------------------------------------------------------- 读
@@ -174,6 +191,11 @@ namespace Aether.Capabilities.Registry
         public bool Set(Hive hive, string key, string name, object value,
                         RegistryValueKind kind, bool backup = true)
         {
+            // W7：能力层权限断言（native 私有动作不经指令表，靠这里兜底）。
+            if (!PermissionGuard.Allow(WritePermissionFor(hive),
+                    $"写注册表 {hive}\\{key}\\{name ?? "(默认值)"}", _log))
+                return false;
+
             try
             {
                 if (backup) TakeSnapshot(hive, key, name);
@@ -194,6 +216,10 @@ namespace Aether.Capabilities.Registry
 
         public bool DeleteValue(Hive hive, string key, string name, bool backup = true)
         {
+            if (!PermissionGuard.Allow(WritePermissionFor(hive),
+                    $"删除注册表值 {hive}\\{key}\\{name ?? "(默认值)"}", _log))
+                return false;
+
             try
             {
                 if (backup) TakeSnapshot(hive, key, name);
@@ -214,6 +240,10 @@ namespace Aether.Capabilities.Registry
         /// <summary>删整个子键。Win7 的 FileExts\UserChoice 必须整个删掉才生效。</summary>
         public bool DeleteKey(Hive hive, string key, bool backup = true)
         {
+            if (!PermissionGuard.Allow(WritePermissionFor(hive),
+                    $"删除注册表键 {hive}\\{key}", _log))
+                return false;
+
             try
             {
                 if (backup) TakeSnapshot(hive, key, "__KEY__");
@@ -231,6 +261,10 @@ namespace Aether.Capabilities.Registry
 
         public bool EnsureKey(Hive hive, string key)
         {
+            if (!PermissionGuard.Allow(WritePermissionFor(hive),
+                    $"创建注册表键 {hive}\\{key}", _log))
+                return false;
+
             try
             {
                 using var root = OpenHive(hive, true);

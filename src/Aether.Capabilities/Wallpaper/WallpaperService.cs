@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
@@ -133,6 +133,9 @@ namespace Aether.Capabilities.Wallpaper
         /// </summary>
         public bool Restore()
         {
+            if (!PermissionGuard.Allow(PermissionNames.DesktopWallpaper, "还原壁纸", _log))
+                return false;
+
             if (!HasBackup)
             {
                 _log.Warn("没有原壁纸备份，无法还原");
@@ -210,6 +213,10 @@ namespace Aether.Capabilities.Wallpaper
         /// </summary>
         public string Apply(string imagePath, WallpaperStyle style = WallpaperStyle.Fill)
         {
+            // W7：能力层权限断言（native 私有动作不经指令表，靠这里兜底）。
+            if (!PermissionGuard.Allow(PermissionNames.DesktopWallpaper, "更换壁纸 " + (imagePath ?? ""), _log))
+                return null;
+
             if (string.IsNullOrWhiteSpace(imagePath) || !File.Exists(imagePath))
             {
                 _log.Warn($"壁纸文件不存在：{imagePath}");
@@ -274,6 +281,9 @@ namespace Aether.Capabilities.Wallpaper
         /// <summary>清空壁纸（回到纯色背景）。</summary>
         public bool Clear()
         {
+            if (!PermissionGuard.Allow(PermissionNames.DesktopWallpaper, "清除壁纸", _log))
+                return false;
+
             try
             {
                 return SystemParametersInfo(SPI_SETDESKWALLPAPER, 0, string.Empty,

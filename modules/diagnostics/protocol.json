@@ -23,5 +23,5 @@
     "sha256": "",
     "changelog": ""
   },
-  "permissions": ["fs.write.data", "registry.read", "net.http"]
+  "permissions": ["fs.write.data", "registry.read", "registry.write.hkcu", "net.http"]
 }

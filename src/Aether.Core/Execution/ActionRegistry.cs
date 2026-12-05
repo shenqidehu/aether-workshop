@@ -65,8 +65,16 @@ namespace Aether.Core.Execution
             try
             {
                 ct.ThrowIfCancellationRequested();
-                var r = await handler(action, ctx, protocolId, ct).ConfigureAwait(false);
-                return r ?? ActionResult.Success();
+
+                // W7：指令实现内部会调能力层（壁纸 / 注册表 / 进程 / 快捷方式），
+                // 能力层靠 ProtocolScope 判权限。这里再压一次，保证"直接调
+                // ActionRegistry、不经 ExecutionEngine"的路径（自测、诊断）也受管辖。
+                var granted = ResolveGranted(ctx, protocolId);
+                using (ProtocolScope.Enter(protocolId, granted))
+                {
+                    var r = await handler(action, ctx, protocolId, ct).ConfigureAwait(false);
+                    return r ?? ActionResult.Success();
+                }
             }
             catch (OperationCanceledException)
             {
@@ -78,6 +86,13 @@ namespace Aether.Core.Execution
                 return ActionResult.Fail($"{action.Type} 失败：{ex.Message}", ex);
             }
         }
+
+        /// <summary>
+        /// 取某协议当前的授予集，供 <see cref="ProtocolScope"/> 使用。
+        /// 返回 null = 不受管辖（没注入权限解析器、或该协议没登记）。
+        /// </summary>
+        private static IReadOnlyCollection<string> ResolveGranted(IContext ctx, string protocolId)
+            => ctx is AetherContext ac ? ac.GrantedFor(protocolId) : null;
 
         /// <summary>
         /// 权限校验。返回 null 表示放行，非 null 是需要返回给上层的失败结果。
