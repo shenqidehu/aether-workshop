@@ -140,11 +140,12 @@
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel>
 
-                <!-- ===== 360 ===== -->
+                <!-- ===== 360（v0.6 四层：共存 / 启动压制 / 激进 / 引导） ===== -->
                 <Border Background="{StaticResource B.Card}" BorderBrush="{StaticResource B.Border}"
                         BorderThickness="1" CornerRadius="8" Padding="20,18" Margin="0,0,0,14">
                     <Grid>
                         <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
@@ -156,55 +157,102 @@
 
                         <Border Grid.Row="0" Grid.Column="0" Width="42" Height="42" CornerRadius="8"
                                 Background="#1F1A0A" Margin="0,0,16,0" VerticalAlignment="Top">
-                            <TextBlock Text="360" FontSize="13" FontWeight="Bold" Foreground="{StaticResource B.Pink}" HorizontalAlignment="Center"
-                                       VerticalAlignment="Center" />
+                            <TextBlock Text="360" FontSize="13" FontWeight="Bold" Foreground="{StaticResource B.Pink}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
 
                         <StackPanel Grid.Row="0" Grid.Column="1">
-                            <TextBlock Text="清理 360 全家桶" FontSize="16" FontWeight="SemiBold"
+                            <TextBlock Text="360 压制与共存" FontSize="16" FontWeight="SemiBold"
                                        Foreground="{StaticResource B.Text}" />
-                            <TextBlock Text="{Binding Kill360Summary}" FontSize="12.5"
+                            <TextBlock Text="{Binding QihooSummary}" FontSize="12.5"
                                        Foreground="{StaticResource B.TextDim}" Margin="0,5,0,0"
                                        TextWrapping="Wrap" />
                         </StackPanel>
 
-                        <CheckBox Grid.Row="0" Grid.Column="2" Style="{StaticResource Switch}"
-                                  IsChecked="{Binding Kill360Enabled, Mode=TwoWay}"
-                                  VerticalAlignment="Top" Margin="12,2,0,0" />
-
-                        <StackPanel Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
-                                    Orientation="Horizontal" Margin="0,12,0,0">
-                            <Border Background="#1A1A28" CornerRadius="4" Padding="9,3" Margin="0,0,8,0">
-                                <TextBlock Text="多级降级：Kill → taskkill → sc stop" FontSize="11.5"
-                                           Foreground="{StaticResource B.TextFaint}" />
-                            </Border>
-                            <Border CornerRadius="4" Padding="9,3">
-                                <Border.Style>
-                                    <Style TargetType="Border">
-                                        <Setter Property="Background" Value="#2A1420" />
+                        <Border Grid.Row="0" Grid.Column="2" CornerRadius="4" Padding="9,3"
+                                Background="{StaticResource B.InputBg}" VerticalAlignment="Top" Margin="12,2,0,0">
+                            <TextBlock FontSize="11.5">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Text" Value="未检测到 360" />
+                                        <Setter Property="Foreground" Value="{StaticResource B.TextFaint}" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding Kill360Ok}" Value="True">
-                                                <Setter Property="Background" Value="#0F2A20" />
+                                            <DataTrigger Binding="{Binding QihooPresent}" Value="True">
+                                                <Setter Property="Text" Value="已检测到 360" />
+                                                <Setter Property="Foreground" Value="{StaticResource B.Green}" />
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
-                                </Border.Style>
-                                <TextBlock FontSize="11.5">
-                                    <TextBlock.Style>
-                                        <Style TargetType="TextBlock">
-                                            <Setter Property="Text" Value="有进程在运行" />
-                                            <Setter Property="Foreground" Value="{StaticResource B.Pink}" />
-                                            <Style.Triggers>
-                                                <DataTrigger Binding="{Binding Kill360Ok}" Value="True">
-                                                    <Setter Property="Text" Value="干净" />
-                                                    <Setter Property="Foreground" Value="{StaticResource B.Green}" />
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </TextBlock.Style>
-                                </TextBlock>
-                            </Border>
-                        </StackPanel>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+
+                        <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,14,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <StackPanel Grid.Row="0" Grid.Column="0" Orientation="Horizontal" Margin="0,0,16,10">
+                                <CheckBox Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="0,0,10,0"
+                                          IsChecked="{Binding CoexistEnabled, Mode=TwoWay}" />
+                                <StackPanel>
+                                    <TextBlock Text="共存加固" FontSize="13" Foreground="{StaticResource B.Text}" />
+                                    <TextBlock Text="信任区 + 关闭推广位（立即生效）" FontSize="11.5"
+                                               Foreground="{StaticResource B.TextFaint}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,10">
+                                <CheckBox Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="0,0,10,0"
+                                          IsChecked="{Binding StartupSuppressEnabled, Mode=TwoWay}" />
+                                <StackPanel>
+                                    <TextBlock Text="启动压制" FontSize="13" Foreground="{StaticResource B.Text}" />
+                                    <TextBlock Text="IFEO + 服务 + 启动项 + 计划任务（重启后生效）" FontSize="11.5"
+                                               Foreground="{StaticResource B.TextFaint}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Margin="0,0,16,0">
+                                <CheckBox Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="0,0,10,0"
+                                          IsChecked="{Binding AggressiveEnabled, Mode=TwoWay}" />
+                                <StackPanel>
+                                    <TextBlock Text="激进模式" FontSize="13" Foreground="{StaticResource B.Text}" />
+                                    <TextBlock Text="结束 360 进程（默认关 · 真机基本被拦截）" FontSize="11.5"
+                                               Foreground="{StaticResource B.TextFaint}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+
+                            <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal">
+                                <CheckBox Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="0,0,10,0"
+                                          IsChecked="{Binding GuidanceEnabled, Mode=TwoWay}" />
+                                <StackPanel>
+                                    <TextBlock Text="精确引导" FontSize="13" Foreground="{StaticResource B.Text}" />
+                                    <TextBlock Text="读自保护状态 → 给手动步骤（总是开）" FontSize="11.5"
+                                               Foreground="{StaticResource B.TextFaint}" Margin="0,2,0,0" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+
+                        <Grid Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" Margin="0,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding SelfProtectSummary}" FontSize="11.5"
+                                       Foreground="{StaticResource B.TextDim}" TextWrapping="Wrap"
+                                       VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="10,0,0,0">
+                                <Button Content="检测 360" Style="{StaticResource GhostButton}"
+                                        Command="{Binding DetectQihooCommand}" />
+                                <Button Content="打开 360 设置" Style="{StaticResource GhostButton}"
+                                        Command="{Binding Open360SettingsCommand}" Margin="8,0,0,0" />
+                            </StackPanel>
+                        </Grid>
                     </Grid>
                 </Border>
 
