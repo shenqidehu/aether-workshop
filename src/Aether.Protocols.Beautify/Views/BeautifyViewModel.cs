@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using Aether.Capabilities.Asset;
 using Aether.Capabilities.Http;
 using Aether.Core.Mvvm;
 using Aether.Core.Protocols;
@@ -130,12 +131,16 @@ namespace Aether.Protocols.Beautify.Views
         private BeautifyConfig _cfg;
         private CancellationTokenSource _prefetchCts;
 
+        /// <summary>本地素材导入（W5）。与仓库下载共用 data/assets 目录，不写 %LOCALAPPDATA%。</summary>
+        private readonly LocalAssetService _localAssets;
+
         public BeautifyViewModel(IContext ctx, BeautifyProtocol proto)
         {
             _ctx = ctx ?? throw new ArgumentNullException(nameof(ctx));
             _proto = proto ?? throw new ArgumentNullException(nameof(proto));
             _ui = Dispatcher.CurrentDispatcher;
             _cfg = proto.Config;
+            _localAssets = new LocalAssetService(ctx.LogSink);
 
             RefreshCommand = new RelayCommand(_ => _ = LoadAsync(true), _ => !IsBusy);
             ApplyWallpaperCommand = new RelayCommand(_ => _ = ApplyWallpaperAsync(),
@@ -147,6 +152,11 @@ namespace Aether.Protocols.Beautify.Views
             OpenAssetsCommand = new RelayCommand(_ => OpenFolder(AppPaths.Assets));
             OpenRepoCommand = new RelayCommand(_ => OpenUrl(
                 $"https://github.com/{_cfg.Repo.Owner}/{_cfg.Repo.Repo}"));
+
+            // v0.6 W5：本地素材导入。OpenFileDialog 是 Win7 上唯一稳定可用的选择器
+            //（CommonOpenFileDialog / Vista 对话框在无 Aero 的机器上会退化）。
+            ImportWallpaperCommand = new RelayCommand(_ => ImportWallpaper(), _ => !IsBusy);
+            ImportIconCommand = new RelayCommand(_ => ImportIcon(), _ => !IsBusy);
         }
 
         // ---------------------------------------------------------------- 集合
@@ -312,12 +322,20 @@ namespace Aether.Protocols.Beautify.Views
         public ICommand OpenAssetsCommand { get; }
         public ICommand OpenRepoCommand { get; }
 
+        /// <summary>「从本地添加」壁纸（W5）。XAML 按钮绑定这两个命令。</summary>
+        public ICommand ImportWallpaperCommand { get; }
+
+        /// <summary>「从本地添加」图标，支持 .ico/.png/.jpg 与 .exe/.dll/.lnk 提取（W5）。</summary>
+        public ICommand ImportIconCommand { get; }
+
         private void RaiseCommands()
         {
             (RefreshCommand as RelayCommand)?.RaiseCanExecuteChanged();
             (ApplyWallpaperCommand as RelayCommand)?.RaiseCanExecuteChanged();
             (ApplyIconCommand as RelayCommand)?.RaiseCanExecuteChanged();
             (ResetIconCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            (ImportWallpaperCommand as RelayCommand)?.RaiseCanExecuteChanged();
+            (ImportIconCommand as RelayCommand)?.RaiseCanExecuteChanged();
         }
 
         // ---------------------------------------------------------------- 加载
@@ -385,6 +403,13 @@ namespace Aether.Protocols.Beautify.Views
         private void BuildWallpapers(Catalog wpCat)
         {
             Wallpapers.Clear();
+
+            // 本地导入的排前面：用户自己选的通常就是想立刻用的那张
+            foreach (var local in SafeListLocal(RepoCatalogService.KindWallpaper))
+            {
+                Wallpapers.Add(new WallpaperItemVm(ToCatalogItem(local)));
+            }
+
             foreach (var item in wpCat.Items)
             {
                 Wallpapers.Add(new WallpaperItemVm(item));
@@ -408,10 +433,50 @@ namespace Aether.Protocols.Beautify.Views
         private void BuildIcons(Catalog icCat)
         {
             Icons.Clear();
+
+            foreach (var local in SafeListLocal(RepoCatalogService.KindIcon))
+            {
+                Icons.Add(new IconItemVm(ToCatalogItem(local)));
+            }
+
             foreach (var item in icCat.Items)
             {
                 Icons.Add(new IconItemVm(item));
             }
+        }
+
+        /// <summary>索引文件损坏或权限不足时不要拖垮整页加载。</summary>
+        private IReadOnlyList<AssetItem> SafeListLocal(string kind)
+        {
+            try
+            {
+                var cat = _localAssets.ListLocal(kind);
+                if (cat == null || cat.Items == null) return Array.Empty<AssetItem>();
+                return cat.Items;
+            }
+            catch (Exception ex)
+            {
+                _ctx.Log.Warn($"读取本地素材清单失败（{kind}）：{ex.Message}");
+                return Array.Empty<AssetItem>();
+            }
+        }
+
+        /// <summary>本地素材投影成仓库清单的同构条目（Id/File/尺寸全部对齐）。</summary>
+        private static CatalogItem ToCatalogItem(AssetItem a)
+        {
+            return new CatalogItem
+            {
+                Id = a.Id,
+                Name = a.Name,
+                File = a.File,
+                Thumb = a.Thumb,
+                Width = a.Width,
+                Height = a.Height,
+                Size = a.Size,
+                Sha256 = a.Sha256,
+                Note = a.Note,
+                Tags = a.Tags == null ? new List<string>() : new List<string>(a.Tags)
+            };
         }
 
         private void LoadLinks()
@@ -726,6 +791,90 @@ namespace Aether.Protocols.Beautify.Views
             {
                 StatusText = "还原失败：" + ex.Message;
             }
+        }
+
+        // ---------------------------------------------------------------- 本地素材导入（W5）
+
+        /// <summary>
+        /// 从本地选一张图导入壁纸：转 1920 宽 JPG 落到 data/assets/wallpapers/，
+        /// 索引写 data/config/assets-local.json，然后直接把新条目插到网格最前面。
+        /// </summary>
+        private void ImportWallpaper()
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "选择本地壁纸",
+                Filter = "图片文件|*.jpg;*.jpeg;*.png;*.bmp;*.gif|所有文件|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dlg.ShowDialog() != true) return;
+
+            StatusText = "正在导入壁纸…";
+            var item = _localAssets.ImportWallpaper(dlg.FileName);
+            if (item == null)
+            {
+                StatusText = "导入失败：这个文件不是可识别的图片";
+                return;
+            }
+
+            var vm = new WallpaperItemVm(ToCatalogItem(item));
+            Wallpapers.Insert(0, vm);
+
+            try
+            {
+                var local = Path.Combine(AppPaths.Wallpapers, item.File);
+                var thumb = ThumbService.GetOrCreate(local, ThumbWidth);
+                if (thumb != null) vm.Thumb = ImageUtil.Load(thumb, ThumbWidth);
+            }
+            catch (Exception ex)
+            {
+                _ctx.Log.Debug($"本地壁纸缩略图失败：{ex.Message}");
+            }
+
+            SelectedWallpaper = vm;
+            StatusText = $"已导入本地壁纸：{item.Name}（{item.SizeText}）";
+        }
+
+        /// <summary>
+        /// 从本地选图标：图片走 ConvertToIco，.ico 原样复制，
+        /// .exe/.dll/.lnk 走 IconService 的四级回退提取原生帧。
+        /// </summary>
+        private void ImportIcon()
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "选择图标或程序（.ico/.png/.jpg/.exe/.dll/.lnk）",
+                Filter = "图标与程序|*.ico;*.png;*.jpg;*.jpeg;*.bmp;*.exe;*.dll;*.lnk|所有文件|*.*",
+                CheckFileExists = true,
+                Multiselect = false
+            };
+            if (dlg.ShowDialog() != true) return;
+
+            StatusText = "正在提取图标…";
+            var item = _localAssets.ImportIcon(dlg.FileName);
+            if (item == null)
+            {
+                StatusText = "导入失败：这个文件里没取到可用图标";
+                return;
+            }
+
+            var vm = new IconItemVm(ToCatalogItem(item));
+            Icons.Insert(0, vm);
+
+            try
+            {
+                var local = Path.Combine(AppPaths.Icons, item.File);
+                vm.Thumb = ImageUtil.LoadIcon(local, 128);
+            }
+            catch (Exception ex)
+            {
+                _ctx.Log.Debug($"本地图标缩略图失败：{ex.Message}");
+            }
+
+            Tab = 1;
+            SelectedIcon = vm;
+            StatusText = $"已导入本地图标：{item.Name}（{item.SizeText}）";
         }
 
         // ---------------------------------------------------------------- 辅助

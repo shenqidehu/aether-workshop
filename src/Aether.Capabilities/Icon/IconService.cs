@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using Aether.Foundation;
 
 namespace Aether.Capabilities.Icon
@@ -182,6 +183,9 @@ namespace Aether.Capabilities.Icon
 
         private static Bitmap Resize(Bitmap src, int size)
         {
+            // 提取出来的原生帧本身就已经是目标尺寸，再插值一次只会白丢锐度
+            if (src.Width == size && src.Height == size) return new Bitmap(src);
+
             var dst = new Bitmap(size, size, PixelFormat.Format32bppArgb);
             using var g = Graphics.FromImage(dst);
             g.CompositingQuality = CompositingQuality.HighQuality;
@@ -272,6 +276,417 @@ namespace Aether.Capabilities.Icon
             }
             catch { }
             return list;
+        }
+
+        // ---------------------------------------------------------------- 从文件提取
+        // exe / dll / lnk 的图标不能靠 ConvertToIco —— 那要求源是「一张图」。
+        // 这里直接问 shell 要图标句柄，四级回退逐级降：
+        //   1 PrivateExtractIcons  逐尺寸调用 → 每个尺寸的原生帧（主路）
+        //   2 ExtractIconEx        32 / 16
+        //   3 SHGetImageList       SHIL_JUMBO(256) / SHIL_EXTRALARGE(48) / SHIL_LARGE(32)
+        //   4 ExtractAssociatedIcon 32×32 兜底
+        // 只要拿到 ≥3 个尺寸且其中有 ≥48 的帧就停，不再降级。
+
+        /// <summary>一次图标提取的结果。</summary>
+        public sealed class ExtractedIcon
+        {
+            public string SourcePath { get; set; } = string.Empty;
+            public int IconIndex { get; set; }
+
+            /// <summary>拿到的尺寸帧，升序去重（如 16/32/48/256）。</summary>
+            public List<int> Frames { get; } = new List<int>();
+
+            /// <summary>各级回退的执行记录，形如 "L1 PrivateExtractIcons → 16/32/48/256"。</summary>
+            public List<string> Levels { get; } = new List<string>();
+
+            /// <summary>原生帧组装出的多尺寸 ICO，导入图标时可直接复制。</summary>
+            public string IcoPath { get; set; } = string.Empty;
+
+            /// <summary>最大原生帧导出的 PNG，供 ConvertToIco 重新生成多尺寸 ICO。</summary>
+            public string PngPath { get; set; } = string.Empty;
+
+            /// <summary>最大帧的边长。</summary>
+            public int Width { get; set; }
+            public int Height { get; set; }
+
+            public bool Ok => Frames.Count > 0 && !string.IsNullOrEmpty(IcoPath);
+
+            public string FramesText => Frames.Count == 0 ? "(无)" : string.Join("/", Frames);
+
+            public override string ToString()
+                => $"{Path.GetFileName(SourcePath)}#{IconIndex} → {FramesText} via {string.Join(" | ", Levels)}";
+        }
+
+        /// <summary>
+        /// 从 exe / dll 提取图标，走完整四级回退。
+        /// sizes 默认 <see cref="DefaultSizes"/>；超出 16~256 的尺寸会被丢弃（ICO 上限）。
+        /// </summary>
+        public ExtractedIcon ExtractFromFile(string path, int[] sizes = null)
+            => ExtractCore(path, 0, sizes, 0);
+
+        /// <summary>
+        /// 只跑指定的某一级（1~4），用于诊断「哪一级拿得到几个尺寸」。
+        /// 正常调用传 0，走完整回退链。
+        /// </summary>
+        public ExtractedIcon ExtractFromFile(string path, int[] sizes, int onlyLevel)
+            => ExtractCore(path, 0, sizes, onlyLevel);
+
+        /// <summary>
+        /// 从 .lnk 提取图标：先 IShellLink::GetIconLocation 拿目标 exe + 索引，
+        /// 再走 <see cref="ExtractFromFile(string,int[])"/> 的四级回退。
+        /// 取不到图标位置时退回「.lnk 自身的关联图标」。
+        /// </summary>
+        public ExtractedIcon ExtractFromLnk(string lnkPath, int[] sizes = null)
+        {
+            var result = new ExtractedIcon { SourcePath = lnkPath ?? string.Empty };
+            if (string.IsNullOrWhiteSpace(lnkPath) || !File.Exists(lnkPath))
+            {
+                _log.Warn($"快捷方式不存在：{lnkPath}");
+                return result;
+            }
+
+            string iconPath = null;
+            int iconIndex = 0;
+
+            try
+            {
+                var link = (IconNative.IShellLink)new Aether.Capabilities.Shell.ShellLinkCoClass();
+                try
+                {
+                    var file = (IconNative.IPersistFile)link;
+                    file.Load(lnkPath, IconNative.STGM_READ);
+
+                    var sb = new StringBuilder(1024);
+                    link.GetIconLocation(sb, sb.Capacity, out iconIndex);
+                    iconPath = sb.ToString();
+
+                    if (string.IsNullOrWhiteSpace(iconPath))
+                    {
+                        sb.Clear();
+                        link.GetPath(sb, sb.Capacity, IntPtr.Zero, IconNative.SLGP_RAWPATH);
+                        iconPath = sb.ToString();
+                        iconIndex = 0;
+                    }
+                }
+                finally
+                {
+                    try { Marshal.ReleaseComObject(link); } catch { }
+                }
+            }
+            catch (Exception ex)
+            {
+                _log.Warn($"读取快捷方式图标位置失败 {Path.GetFileName(lnkPath)}: {ex.Message}");
+            }
+
+            if (!string.IsNullOrWhiteSpace(iconPath) && File.Exists(iconPath))
+            {
+                var r = ExtractCore(iconPath, iconIndex, sizes, 0);
+                r.Levels.Insert(0,
+                    $"lnk: {Path.GetFileName(lnkPath)} → {Path.GetFileName(iconPath)}#{iconIndex}");
+                return r;
+            }
+
+            var fallback = ExtractCore(lnkPath, 0, sizes, 0);
+            fallback.Levels.Insert(0,
+                $"lnk: 未取到图标位置，按 .lnk 关联图标提取（{Path.GetFileName(lnkPath)}）");
+            return fallback;
+        }
+
+        private ExtractedIcon ExtractCore(string path, int index, int[] sizes, int onlyLevel)
+        {
+            var result = new ExtractedIcon { SourcePath = path ?? string.Empty, IconIndex = index };
+
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            {
+                _log.Warn($"图标源不存在：{path}");
+                return result;
+            }
+
+            var wanted = NormalizeSizes(sizes);
+            var runAll = onlyLevel <= 0;
+            var frames = new SortedDictionary<int, Bitmap>();
+
+            try
+            {
+                if (runAll || onlyLevel == 1)
+                {
+                    Merge(result, frames, CollectPrivateExtract(path, index, wanted),
+                          "L1 PrivateExtractIcons");
+                }
+
+                if (onlyLevel == 2 || (runAll && !Enough(frames)))
+                {
+                    Merge(result, frames, CollectExtractIconEx(path, index), "L2 ExtractIconEx");
+                }
+
+                if (onlyLevel == 3 || (runAll && !Enough(frames)))
+                {
+                    Merge(result, frames, CollectImageList(path), "L3 SHGetImageList");
+                }
+
+                if (onlyLevel == 4 || (runAll && !Enough(frames)))
+                {
+                    Merge(result, frames, CollectAssociated(path), "L4 ExtractAssociatedIcon");
+                }
+
+                if (frames.Count > 0) BuildOutputs(result, frames, path, index);
+            }
+            finally
+            {
+                foreach (var bmp in frames.Values)
+                {
+                    try { bmp.Dispose(); } catch { }
+                }
+            }
+
+            if (!result.Ok)
+            {
+                _log.Warn($"提取图标失败：{Path.GetFileName(path)}（{string.Join(" | ", result.Levels)}）");
+            }
+
+            return result;
+        }
+
+        private static List<int> NormalizeSizes(int[] sizes)
+        {
+            var list = new List<int>();
+            foreach (var s in sizes ?? DefaultSizes)
+            {
+                if (s < 16 || s > 256 || list.Contains(s)) continue;
+                list.Add(s);
+            }
+            if (list.Count == 0)
+            {
+                foreach (var s in DefaultSizes) if (!list.Contains(s)) list.Add(s);
+            }
+            list.Sort();
+            return list;
+        }
+
+        /// <summary>「拿到 ≥3 个尺寸且含 ≥48 的原生帧」才算够，否则继续降级。</summary>
+        private static bool Enough(SortedDictionary<int, Bitmap> frames)
+        {
+            if (frames.Count < 3) return false;
+            foreach (var k in frames.Keys) if (k >= 48) return true;
+            return false;
+        }
+
+        private static void Merge(ExtractedIcon result, SortedDictionary<int, Bitmap> frames,
+                                  Dictionary<int, Bitmap> got, string api)
+        {
+            var added = new List<int>();
+            foreach (var kv in got)
+            {
+                if (frames.ContainsKey(kv.Key))
+                {
+                    try { kv.Value.Dispose(); } catch { }
+                    continue;
+                }
+                frames[kv.Key] = kv.Value;
+                added.Add(kv.Key);
+            }
+            added.Sort();
+            result.Levels.Add($"{api} → {(added.Count == 0 ? "无" : string.Join("/", added))}");
+        }
+
+        // ---- 第 1 级：逐尺寸 PrivateExtractIcons ----
+
+        private static Dictionary<int, Bitmap> CollectPrivateExtract(string path, int index, List<int> sizes)
+        {
+            var got = new Dictionary<int, Bitmap>();
+
+            foreach (var size in sizes)
+            {
+                var h = new IntPtr[1];
+                var ids = new uint[1];
+                uint n;
+
+                try
+                {
+                    n = IconNative.PrivateExtractIcons(path, index, size, size, h, ids, 1, 0);
+                }
+                catch (EntryPointNotFoundException) { break; }
+                catch (DllNotFoundException) { break; }
+
+                if (n == 0 || h[0] == IntPtr.Zero) continue;
+                AddHIcon(got, h[0]);
+            }
+
+            return got;
+        }
+
+        // ---- 第 2 级：ExtractIconEx ----
+
+        private static Dictionary<int, Bitmap> CollectExtractIconEx(string path, int index)
+        {
+            var got = new Dictionary<int, Bitmap>();
+            var large = new IntPtr[1];
+            var small = new IntPtr[1];
+            uint n;
+
+            try
+            {
+                n = IconNative.ExtractIconEx(path, index, large, small, 1);
+            }
+            catch (EntryPointNotFoundException) { return got; }
+            catch (DllNotFoundException) { return got; }
+
+            if (n > 0 && large[0] != IntPtr.Zero) AddHIcon(got, large[0]);
+            if (n > 0 && small[0] != IntPtr.Zero) AddHIcon(got, small[0]);
+            return got;
+        }
+
+        // ---- 第 3 级：SHGetFileInfo + SHGetImageList ----
+
+        private static Dictionary<int, Bitmap> CollectImageList(string path)
+        {
+            var got = new Dictionary<int, Bitmap>();
+
+            try
+            {
+                var sfi = new IconNative.SHFILEINFO();
+                var cb = (uint)Marshal.SizeOf(typeof(IconNative.SHFILEINFO));
+                var hr = IconNative.SHGetFileInfo(path, IconNative.FILE_ATTRIBUTE_NORMAL,
+                                                  ref sfi, cb, IconNative.SHGFI_SYSICONINDEX);
+                if (hr == IntPtr.Zero) return got;
+
+                int sysIndex = sfi.iIcon;
+                var shils = new[] { IconNative.SHIL_JUMBO, IconNative.SHIL_EXTRALARGE, IconNative.SHIL_LARGE };
+
+                foreach (var shil in shils)
+                {
+                    IntPtr raw = IntPtr.Zero;
+                    var iid = IconNative.IID_IImageList;
+                    if (IconNative.SHGetImageList(shil, ref iid, out raw) != 0 || raw == IntPtr.Zero)
+                    {
+                        continue;
+                    }
+
+                    object obj = null;
+                    try
+                    {
+                        obj = Marshal.GetObjectForIUnknown(raw);
+                        var list = (IconNative.IImageList)obj;
+                        IntPtr hicon;
+                        if (list.GetIcon(sysIndex, IconNative.ILD_TRANSPARENT, out hicon) == 0
+                            && hicon != IntPtr.Zero)
+                        {
+                            AddHIcon(got, hicon);
+                        }
+                    }
+                    catch { }
+                    finally
+                    {
+                        try { if (obj != null) Marshal.ReleaseComObject(obj); } catch { }
+                        try { Marshal.Release(raw); } catch { }
+                    }
+                }
+            }
+            catch (EntryPointNotFoundException) { }
+            catch (DllNotFoundException) { }
+
+            return got;
+        }
+
+        // ---- 第 4 级：ExtractAssociatedIcon 兜底 ----
+
+        private static Dictionary<int, Bitmap> CollectAssociated(string path)
+        {
+            var got = new Dictionary<int, Bitmap>();
+            try
+            {
+                // 本命名空间就叫 Aether.Capabilities.Icon，会遮蔽 System.Drawing.Icon，故用全名
+                using var ico = System.Drawing.Icon.ExtractAssociatedIcon(path);
+                if (ico != null)
+                {
+                    var bmp = ico.ToBitmap();
+                    got[bmp.Width] = bmp;
+                }
+            }
+            catch { }
+            return got;
+        }
+
+        /// <summary>把 HICON 拷成自有 Bitmap（保留 alpha），然后立刻销毁原生句柄。</summary>
+        private static void AddHIcon(Dictionary<int, Bitmap> got, IntPtr hIcon)
+        {
+            try
+            {
+                var bmp = Bitmap.FromHicon(hIcon);
+                if (got.TryGetValue(bmp.Width, out var old))
+                {
+                    try { old.Dispose(); } catch { }
+                }
+                got[bmp.Width] = bmp;
+            }
+            catch { }
+            finally
+            {
+                try { IconNative.DestroyIcon(hIcon); } catch { }
+            }
+        }
+
+        // ---- 结果落盘 ----
+
+        private void BuildOutputs(ExtractedIcon result, SortedDictionary<int, Bitmap> frames,
+                                  string path, int index)
+        {
+            var blobs = new List<byte[]>();
+            var dims = new List<int>();
+            Bitmap biggest = null;
+
+            foreach (var kv in frames)
+            {
+                biggest = kv.Value;
+                if (kv.Key < 16) continue;
+
+                int size = kv.Key > 256 ? 256 : kv.Key;
+                try
+                {
+                    var frame = size >= PngFrameThreshold
+                        ? BuildPngFrame(kv.Value, size)
+                        : BuildBmpFrame(kv.Value, size);
+                    if (frame == null || frame.Length == 0) continue;
+                    blobs.Add(frame);
+                    dims.Add(size);
+                }
+                catch (Exception ex)
+                {
+                    _log.Warn($"构造 {size}px 帧失败：{ex.Message}");
+                }
+            }
+
+            if (blobs.Count == 0 || biggest == null) return;
+
+            var dir = Path.Combine(AppPaths.Cache, "icon-extract");
+            Directory.CreateDirectory(dir);
+            var key = ShortHash(path.ToLowerInvariant() + "|" + index);
+
+            var icoPath = Path.Combine(dir, "extract-" + key + ".ico");
+            WriteIco(icoPath, blobs, dims);
+
+            var pngPath = Path.Combine(dir, "extract-" + key + ".png");
+            using (var ms = new MemoryStream())
+            {
+                biggest.Save(ms, ImageFormat.Png);
+                File.WriteAllBytes(pngPath, ms.ToArray());
+            }
+
+            foreach (var d in dims) if (!result.Frames.Contains(d)) result.Frames.Add(d);
+            result.Frames.Sort();
+            result.IcoPath = icoPath;
+            result.PngPath = pngPath;
+            result.Width = dims[dims.Count - 1];
+            result.Height = result.Width;
+        }
+
+        private static string ShortHash(string raw)
+        {
+            using var sha = System.Security.Cryptography.SHA1.Create();
+            var hash = sha.ComputeHash(Encoding.UTF8.GetBytes(raw));
+            var sb = new StringBuilder(16);
+            for (int i = 0; i < 8; i++) sb.Append(hash[i].ToString("x2"));
+            return sb.ToString();
         }
     }
 }

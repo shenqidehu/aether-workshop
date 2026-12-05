@@ -6,6 +6,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using Aether.Capabilities.Registry;
+using Aether.Capabilities.Update;
 using Aether.Capabilities.Wallpaper;
 using Aether.Core.Config;
 using Aether.Core.Execution;
@@ -177,6 +178,102 @@ namespace Aether.SelfTest
             }
             catch (Exception ex) { Report("Archive", false, ex.Message); fail++; }
 
+            // exe 图标提取（v0.6 W5）：四级回退至少要拿到 3 个尺寸，且含 48 以上的原生帧。
+            // 只用 ExtractAssociatedIcon 恒定只有 32，桌面 48×48 放大必糊 —— 这条测试守的就是这个。
+            try
+            {
+                var exe = FindIconSource();
+                var extracted = ctx.Icon.ExtractFromFile(exe, new[] { 16, 32, 48, 256 });
+                var frames = extracted?.Frames ?? new List<int>();
+                var ok = frames.Count >= 3 && frames.Any(s => s >= 48);
+                var detail = exe == null
+                    ? "找不到 SWToolbox.exe / notepad.exe"
+                    : ok
+                        ? $"{Path.GetFileName(exe)} → {frames.Count} 帧：{string.Join("/", frames)}（{string.Join(" | ", extracted.Levels)}）"
+                        : $"{Path.GetFileName(exe)} 只取到 {frames.Count} 帧：{string.Join("/", frames)}";
+                Report("IconExtract", ok, detail);
+                if (ok) pass++; else fail++;
+            }
+            catch (Exception ex) { Report("IconExtract", false, ex.Message); fail++; }
+
+            // 更新器（v0.6 W6b）：清单解析 / 版本比对 / sha256 与大小校验。
+            // 全程不连网 —— 清单是字符串，包是现场打的 zip，校验走本地文件。
+            try
+            {
+                var manifestJson = @"{
+  ""schema"": 1,
+  ""shell"": {
+    ""latest"": ""0.6.0"",
+    ""minOs"": ""6.1"",
+    ""url"": ""https://example.invalid/aether-v0.6.0.zip"",
+    ""sha256"": ""00"",
+    ""size"": 1
+  },
+  ""protocols"": [
+    { ""id"": ""starter-kit"",      ""latest"": ""0.2.0"" },
+    { ""id"": ""diagnostics"",      ""latest"": ""0.1.0"" },
+    { ""id"": ""desktop-beautify"", ""latest"": ""0.4.0"" }
+  ]
+}";
+
+                var manifest = UpdateService.ParseManifest(manifestJson);
+                if (manifest == null) throw new Exception("清单解析返回 null");
+
+                var installed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+                {
+                    ["starter-kit"] = "0.1.0",      // 旧 → 应提示更新
+                    ["diagnostics"] = "0.1.0",      // 相同 → 不提示
+                    // desktop-beautify 缺席 → 视为未安装
+                };
+                string Reader(string id) => installed.TryGetValue(id, out var v) ? v : string.Empty;
+
+                var newer = UpdateService.Compare(manifest, "0.5.1", Reader);
+                var shellDetected = newer.HasShellUpdate &&
+                                    newer.CurrentShell == "0.5.1" &&
+                                    newer.LatestShell == "0.6.0";
+
+                var protoDetected = newer.UpdatableProtocols.Count == 2 &&
+                                    newer.Protocols.Count == 3 &&
+                                    newer.UpdatableProtocols.Any(p => p.Id == "starter-kit") &&
+                                    newer.UpdatableProtocols.Any(p => p.Id == "desktop-beautify") &&
+                                    newer.Protocols.First(p => p.Id == "diagnostics").HasUpdate == false;
+
+                var upToDate = UpdateService.Compare(manifest, "0.6.0", Reader);
+                var noFalseAlarm = !upToDate.HasShellUpdate && upToDate.UpdatableProtocols.Count == 2;
+
+                // 造一个假包：payload 目录 → zip → 算 sha256/size
+                var pkgDir = Path.Combine(AppPaths.Data, "_upd_test");
+                var payloadSrc = Path.Combine(pkgDir, "payload");
+                var zipPath = Path.Combine(pkgDir, "pkg.zip");
+                Directory.CreateDirectory(payloadSrc);
+                File.WriteAllText(Path.Combine(payloadSrc, "SWToolbox.exe"), "fake-host-binary");
+                File.WriteAllText(Path.Combine(payloadSrc, "Aether.Core.dll"), "fake-core");
+                ctx.Archive.CreateZip(zipPath, payloadSrc);
+
+                var realHash = ctx.Crypto.Sha256File(zipPath);
+                var realSize = new FileInfo(zipPath).Length;
+
+                using var updater = new UpdateService(ctx.LogSink);
+                var pass1 = updater.VerifyPackage(zipPath, realHash, realSize);
+                var badHash = updater.VerifyPackage(
+                    zipPath, new string('0', 64), realSize);
+                var badSize = updater.VerifyPackage(zipPath, realHash, realSize + 4096);
+                var skipHash = updater.VerifyPackage(zipPath, "", realSize);
+
+                var ok = shellDetected && protoDetected && noFalseAlarm &&
+                         pass1.Ok && !badHash.Ok && !badSize.Ok && skipHash.Ok;
+
+                Report("UpdateVerify", ok, ok
+                    ? $"版本比对 3 条命中（本体 0.5.1→0.6.0，协议 2 个有更新），" +
+                      $"sha256 错误被拒、大小不符被拒、校验通过放行"
+                    : $"shell={shellDetected} proto={protoDetected} noAlarm={noFalseAlarm} " +
+                      $"pass={pass1.Ok} badHash={badHash.Ok} badSize={badSize.Ok} skip={skipHash.Ok}");
+
+                try { Directory.Delete(pkgDir, true); } catch { }
+                if (ok) pass++; else fail++;
+            }
+            catch (Exception ex) { Report("UpdateVerify", false, ex.Message); fail++; }
+
             Console.WriteLine();
             Console.WriteLine($"---- 直接测试：{pass} 通过 / {fail} 失败 ----");
             Console.WriteLine();
@@ -256,7 +353,10 @@ namespace Aether.SelfTest
             int btyPass = 0, btyFail = 0;
             try
             {
-                var wpDir = Path.Combine(AppPaths.Root, "wallpapers");
+                // v0.6：素材从仓库根的 wallpapers/ 归并到 assets/wallpapers/。
+                // 这里的 Root 是 FindToolboxRoot() 找到的仓库根（含 modules\ 的那层），
+                // 所以路径必须跟着仓库布局走，不能写死 "wallpapers"。
+                var wpDir = Path.Combine(AppPaths.Root, "assets", "wallpapers");
                 var manifestPath = Path.Combine(wpDir, "manifest.json");
 
                 // 1. 仓库清单解析
@@ -968,6 +1068,27 @@ namespace Aether.SelfTest
                 }
             }
             catch { }
+            return null;
+        }
+
+        /// <summary>
+        /// 图标提取的样本：优先工具箱自己的 exe，找不到就退到系统 notepad.exe。
+        /// 两者都有 16/32/48/256 的原生帧。
+        /// </summary>
+        private static string FindIconSource()
+        {
+            var candidates = new[]
+            {
+                Path.Combine(AppPaths.Root, "SWToolbox.exe"),
+                Path.Combine(AppPaths.Root, "publish", "win-x64", "SWToolbox.exe"),
+                Path.Combine(AppPaths.Root, "src", "Aether.Shell", "bin", "Debug", "net6.0-windows", "SWToolbox.exe"),
+                Path.Combine(Environment.SystemDirectory ?? @"C:\Windows\System32", "notepad.exe")
+            };
+
+            foreach (var c in candidates)
+            {
+                try { if (File.Exists(c)) return c; } catch { }
+            }
             return null;
         }
 
