@@ -296,6 +296,28 @@ namespace Aether.Core.Protocols
                     }
                 }
 
+                // ---- 以下两条来自 update 段（docs/11 §7.2），与上面的 minOs / dotnet 同处判定 ----
+
+                // update.minShell：模块要求的最低宿主版本。不满足就置灰，
+                // 理由和 minOs 一样 —— 用了新指令的模块在旧 Shell 上只会报「未知指令」，
+                // 与其让用户点进去才炸，不如在列表上直接说清缺什么。
+                var update = m.Update;
+                if (update != null && HostInfo.IsShellOlderThan(update.MinShell))
+                {
+                    MarkUnusable(m, $"需要工具箱 {update.MinShell} 或更高（当前 {HostInfo.ShellVersionText}）");
+                    continue;
+                }
+
+                // update.actionSet：指令集版本只告警，不拦截。
+                // 这是文档的硬要求：actionSet 低于宿主时 Warn 即可，不进 Usable 判定。
+                // 声明式模块缺指令会在加载期标红，native 模块由作者用 SdkInfo 自查，
+                // 这里再拦一道只会让用户看到打不开的模块。
+                if (update != null && HostInfo.IsActionSetOlderThan(update.ActionSet))
+                {
+                    _log.Warn($"协议 {m.Id} 要求指令集 {update.ActionSet}，" +
+                              $"当前宿主 {HostInfo.ActionSetVersion}；仅告警，不置灰");
+                }
+
                 if (r.Paths != null && r.Paths.Count > 0)
                 {
                     string missing = null;

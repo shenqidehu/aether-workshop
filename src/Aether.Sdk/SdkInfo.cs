@@ -18,8 +18,12 @@ namespace Aether.Sdk
         /// <summary>SDK 版本，与 <c>Aether.Sdk.csproj</c> 的 Version 保持一致。</summary>
         public const string Version = "0.5.0";
 
-        /// <summary>本 SDK 对应的指令集版本。指令集是对外契约，加指令就要升这个版本。</summary>
-        public const string ActionSetVersion = "1.1.0";
+        /// <summary>
+        /// 本 SDK 对应的指令集版本。指令集是对外契约，加指令就要升这个版本。
+        /// 值与宿主的 Aether.Core.HostInfo.ActionSetVersion 同源 —— protocol.json 的
+        /// update.actionSet 就是拿宿主那个值比对的，两处各写一份迟早会不一致。
+        /// </summary>
+        public const string ActionSetVersion = Aether.Core.HostInfo.ActionSetVersion;
 
         private static readonly Lazy<IReadOnlyList<string>> _actionTypes =
             new Lazy<IReadOnlyList<string>>(() =>

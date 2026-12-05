@@ -41,6 +41,13 @@ namespace Aether.Core.Protocols
         public List<string> Permissions { get; set; } = new List<string>();
         public ConfigSpec Config { get; set; } = new ConfigSpec();
 
+        /// <summary>
+        /// 更新段（docs/11 §7.2）。整个段缺失、或段落里 source 为空，
+        /// 都表示这个模块不参与更新，只显示版本。
+        /// 默认给一个空实例而不是 null —— 调用方不必到处判空。
+        /// </summary>
+        public UpdateSpec Update { get; set; } = new UpdateSpec();
+
         // ---------------- 运行时填充，不来自 json ----------------
 
         [JsonIgnore] public string Directory { get; set; } = string.Empty;
@@ -78,6 +85,53 @@ namespace Aether.Core.Protocols
         public string MinOs { get; set; } = "6.1";
         public string Dotnet { get; set; } = "6.0";
         public List<string> Paths { get; set; } = new List<string>();
+    }
+
+    /// <summary>
+    /// protocol.json 的 <c>update</c> 段。字段全部可选、缺失一律为 null，
+    /// 因此旧模块（没有这个段）的解析结果与 v0.5.1 完全一致。
+    /// 各字段缺失时的语义见 docs/11 §7.2：
+    ///   channel   缺失 → stable
+    ///   source    缺失 → 不参与更新，只显示版本
+    ///   minShell  缺失 → 不校验
+    ///   actionSet 缺失 → 不校验
+    ///   sha256    缺失 → 跳过校验（只 Warn，不拦截）
+    ///   changelog 缺失 → 空
+    /// </summary>
+    public sealed class UpdateSpec
+    {
+        /// <summary>stable / beta</summary>
+        public string Channel { get; set; }
+
+        /// <summary>更新来源，形如 github:owner/repo/modules/&lt;id&gt; 或 url:https://…</summary>
+        public string Source { get; set; }
+
+        /// <summary>要求的最低宿主（Shell）版本，缺失不校验。</summary>
+        public string MinShell { get; set; }
+
+        /// <summary>要求的指令集版本，低于宿主时只告警，不置灰。</summary>
+        public string ActionSet { get; set; }
+
+        /// <summary>更新包 sha256，缺失时跳过校验。</summary>
+        public string Sha256 { get; set; }
+
+        /// <summary>变更说明，缺失视为空。</summary>
+        public string Changelog { get; set; }
+
+        /// <summary>channel 的生效值：缺失即 stable。</summary>
+        [JsonIgnore]
+        public string EffectiveChannel =>
+            string.IsNullOrWhiteSpace(Channel) ? "stable" : Channel.Trim();
+
+        /// <summary>
+        /// 这个模块是否参与更新。source 是唯一开关 ——
+        /// docs/11 §7.2 明确：source 缺失即「不参与更新，只显示版本」。
+        /// </summary>
+        [JsonIgnore]
+        public bool IsConfigured => !string.IsNullOrWhiteSpace(Source);
+
+        public override string ToString() =>
+            IsConfigured ? $"{EffectiveChannel}:{Source}" : "(不参与更新)";
     }
 
     public sealed class ConfigSpec

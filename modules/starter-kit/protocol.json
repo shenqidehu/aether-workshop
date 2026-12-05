@@ -16,6 +16,14 @@
     "dotnet": "6.0",
     "paths": []
   },
+  "update": {
+    "channel": "stable",
+    "source": "github:shenqidehu/aether-workshop/modules/starter-kit",
+    "minShell": "0.6.0",
+    "actionSet": "1.1.0",
+    "sha256": "",
+    "changelog": ""
+  },
   "permissions": [
     "fs.write.data",
     "net.http",
