@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Text;
 using System.Windows;
@@ -25,11 +25,28 @@ namespace Aether.Shell
 
             try
             {
+                // ---- 开屏：入场动画（≤ 200 ms）播完再开始初始化 ----
+                // 顺序硬约束（ShutdownMode=OnMainWindowClose）：
+                //   splash.Show() → 初始化 → MainWindow = win → win.Show() → splash.Close()
+                // 先 Show 的窗口会被自动设为 Application.MainWindow，
+                // 若在 MainWindow = win 之前关掉 Splash，进程会直接退出。
+                var splash = new SplashWindow();
+                splash.ShowAndWaitEntry();          // 内部已推帧，窗口真的画出来了
+                Dispatcher.Invoke(() => { }, DispatcherPriority.Render);
+
                 Host = AppHost.Create();
+                ApplyEffectsForTier(Host?.Render?.QualityTier);
+
+                // 初始化比开屏动画还快（实测 165 ms vs 180 ms），不补等的话开屏一闪而过。
+                // 补足到 600 ms 再放主窗口，仍在「开屏 ≤ 800 ms」的硬约束内。
+                splash.HoldUntilMinVisible();
 
                 var win = new MainWindow(Host);
                 MainWindow = win;
                 win.Show();
+
+                splash.Close();
+                Dispatcher.Invoke(() => { }, DispatcherPriority.Render);
 
                 var ms = Host.StartupWatch.ElapsedMilliseconds;
                 Host.Log.Info($"主窗口已显示，总启动耗时 {ms} ms");
@@ -50,6 +67,40 @@ namespace Aether.Shell
         {
             try { Host?.Dispose(); } catch { }
             base.OnExit(e);
+        }
+
+        // ------------------------------------------------------------ 档位接线
+
+        /// <summary>
+        /// 按渲染档位替换 Effects 字典：Effects.Full → Effects.Lite / Effects.None。
+        /// 「按位置替换那一个字典」，不是往上叠 —— 叠上去 Full 的效果会盖住 None。
+        /// 档位只在主窗口创建前判定；开屏在 Host 之前创建，固定用最轻动画，不受档位影响。
+        /// </summary>
+        private void ApplyEffectsForTier(char? tier)
+        {
+            if (tier == null) return;
+
+            string target;
+            switch (tier.Value)
+            {
+                case 'A': target = "Themes/Effects.Full.xaml"; break;   // 已是默认，无需换
+                case 'B': target = "Themes/Effects.Lite.xaml"; break;
+                default:  target = "Themes/Effects.None.xaml"; break;   // C / D
+            }
+
+            var dicts = Resources.MergedDictionaries;
+            for (int i = 0; i < dicts.Count; i++)
+            {
+                var src = dicts[i].Source;
+                if (src == null) continue;
+                if (!src.OriginalString.EndsWith("Themes/Effects.Full.xaml", StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                if (target.EndsWith("Full.xaml", StringComparison.OrdinalIgnoreCase)) return;
+
+                dicts[i] = new ResourceDictionary { Source = new Uri(target, UriKind.Relative) };
+                return;
+            }
         }
 
         // ------------------------------------------------------------ 异常

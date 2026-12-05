@@ -23,6 +23,13 @@
     <Resource Include="Assets\aether.ico" />
   </ItemGroup>
 
+  <!-- 品牌位图：开屏 / 导航 logo / 空状态 / 关于页立绘 / 执行中装饰。
+       全部以 Resource 打包进 exe —— 目标机是还原环境，不能依赖 exe 目录外的文件。
+       体积与取景由 tools/make-brand-assets.py 统一控制（单张 ≤ 300 KB）。 -->
+  <ItemGroup>
+    <Resource Include="Assets\brand\*.png" />
+  </ItemGroup>
+
   <!-- ==================================================================
        模块构建顺序
        ReferenceOutputAssembly=false：只保证先构建模块，不把模块编进主程序。
