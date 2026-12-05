@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "_note": "发版时由 tools/publish.ps1 -Zip 自动回填 shell.sha256 / shell.size / shell.url 的版本号；协议条目的 latest 由各 modules/<id>/protocol.json 的 version 同步。手工改本文件时 sha256 留空 = 跳过校验（只告警），不填 size = 不校验大小。",
+  "shell": {
+    "latest": "0.6.0",
+    "minOs": "6.1",
+    "url": "https://github.com/shenqidehu/aether-workshop/releases/download/v0.6.0/aether-workshop-v0.6.0-win7-x64.zip",
+    "sha256": "",
+    "size": 0,
+    "notes": "v0.6.0 地基重构：UI 重置与动效、优化协议四层重置、本地素材与 exe 图标、更新器、配置系统、权限收口。"
+  },
+  "protocols": [
+    {
+      "id": "desktop-beautify",
+      "latest": "0.3.1",
+      "url": "https://github.com/shenqidehu/aether-workshop/releases/download/mod-desktop-beautify/mod-desktop-beautify-0.3.1.zip",
+      "sha256": "",
+      "size": 0
+    },
+    {
+      "id": "one-click-optimize",
+      "latest": "0.4.0",
+      "url": "https://github.com/shenqidehu/aether-workshop/releases/download/mod-one-click-optimize/mod-one-click-optimize-0.4.0.zip",
+      "sha256": "",
+      "size": 0
+    },
+    {
+      "id": "diagnostics",
+      "latest": "0.1.0",
+      "url": "https://github.com/shenqidehu/aether-workshop/releases/download/mod-diagnostics/mod-diagnostics-0.1.0.zip",
+      "sha256": "",
+      "size": 0
+    },
+    {
+      "id": "starter-kit",
+      "latest": "0.1.0",
+      "url": "https://github.com/shenqidehu/aether-workshop/releases/download/mod-starter-kit/mod-starter-kit-0.1.0.zip",
+      "sha256": "",
+      "size": 0
+    }
+  ]
+}

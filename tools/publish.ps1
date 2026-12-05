@@ -206,3 +206,45 @@ if ($Zip) {
     Write-Host "RELEASE_ZIP=$zipPath"
     Write-Host "RELEASE_SHA256=$hash"
 }
+
+# ---------------------------------------------------------------------------
+# 同步 updates.json（v0.6 W6b · 协议包与更新器）
+#   · shell.latest / shell.url 跟本次版本的包名走
+#   · 只有 -Zip 时才回填 sha256 / size；没打包就保留原值，不能把占位符冲成空
+#   · protocols[].latest 与 modules\<id>\protocol.json 的 version 对齐
+#   ⚠️ 必须写 UTF-8 无 BOM：这份清单由 System.Text.Json 直接解析，BOM 会让解析抛异常
+# ---------------------------------------------------------------------------
+$updatesPath = Join-Path $Root 'updates.json'
+if (Test-Path $updatesPath) {
+    try {
+        $manifest = Get-Content $updatesPath -Raw -Encoding UTF8 | ConvertFrom-Json
+
+        $ridLabel2 = $Rid -replace '^win-', ''
+        $zipName   = "aether-workshop-v$effectiveVersion-win7-$ridLabel2.zip"
+
+        if ($manifest.shell) {
+            $manifest.shell.latest = $effectiveVersion
+            $manifest.shell.url = "https://github.com/shenqidehu/aether-workshop/releases/download/v$effectiveVersion/$zipName"
+            if ($Zip -and $hash) {
+                $manifest.shell.sha256 = $hash
+                $manifest.shell.size   = $zipInfo.Length
+            }
+        }
+
+        foreach ($p in $manifest.protocols) {
+            if (-not $p.id) { continue }
+            $mf = Join-Path $Root ("modules\{0}\protocol.json" -f $p.id)
+            if (Test-Path $mf) {
+                $mv = (Get-Content $mf -Raw -Encoding UTF8 | ConvertFrom-Json).version
+                if ($mv) { $p.latest = "$mv" }
+            }
+        }
+
+        $json = $manifest | ConvertTo-Json -Depth 10
+        [System.IO.File]::WriteAllText($updatesPath, $json + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host "updates.json 已同步 -> latest=$effectiveVersion  sha256=$($manifest.shell.sha256)  size=$($manifest.shell.size)" -ForegroundColor Green
+    }
+    catch {
+        Write-Host "updates.json 同步失败（发布包已生成，手工补这个文件即可）: $_" -ForegroundColor Yellow
+    }
+}

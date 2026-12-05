@@ -1,8 +1,10 @@
 using System;
 using System.Diagnostics;
+using Aether.Capabilities.Update;
 using Aether.Core.Config;
 using Aether.Core.Execution;
 using Aether.Core.Logging;
+using Aether.Core.Modules;
 using Aether.Core.Protocols;
 using Aether.Foundation;
 
@@ -48,6 +50,36 @@ namespace Aether.Shell
 
             // 4. 路径变量
             host.Paths = new PathResolver();
+
+            // 4.5 模块更新：套用上次启动暂存的替换
+            //
+            // 为什么必须卡在这个位置（Paths 之后、Protocols.Discover() 之前）：
+            // ① Discover() 会用 Assembly.LoadFrom 加载 modules\<id>\*.dll，
+            //    而 .NET 无法卸载程序集 —— dll 一旦被加载，文件就被进程独占，
+            //    之后任何改名 / 删除都是 IOException。所以这里是唯一能换模块目录的时间窗。
+            // ② 再往前也不行：CleanupOld / ApplyPending 要读 modules\ 与 data\update\，
+            //    这两条路径由 AppPaths 与 PathResolver 给出，得先有它们。
+            ModuleInstaller.CleanupOld(host.Log);
+            var updateReport = ModuleInstaller.ApplyPending(host.Log);
+            if (updateReport.HasChanges)
+            {
+                host.Log.Info($"模块更新套用结果：成功 {updateReport.AppliedCount} 个" +
+                              (updateReport.FailedCount > 0
+                                  ? $"，失败 {updateReport.FailedCount} 个（原因见上）"
+                                  : string.Empty));
+            }
+
+            // 4.6 上一次本体更新的收尾（W6b）：update.cmd 跑完会写 data\update\last-result.txt，
+            // 这里读 update.json + 结果标记 —— 成功则清 staging 与 backup，回滚则保留备份并提示。
+            try
+            {
+                var updateCleanup = new PackageInstaller().CleanupAfterUpdate();
+                if (updateCleanup.HadPending) host.Log.Info($"本体更新收尾：{updateCleanup.Message}");
+            }
+            catch (Exception ex)
+            {
+                host.Log.Warn("本体更新收尾失败（不影响启动）：" + ex.Message);
+            }
 
             // 5. 渲染探测
             host.Render = RenderInfo.Probe();
