@@ -255,6 +255,22 @@ namespace Aether.Shell.ViewModels
                 _host.Log.Warn("创建协议视图失败：" + ex.Message, item.Id, "view");
             }
 
+            if (view == null)
+            {
+                // 声明式协议没有 native 视图（CreateView 返回 null），此前只能显示占位符。
+                // 带 config.schema 的协议改用自动生成的配置界面 —— 模块作者只写 schema，
+                // 界面自动就有，不用为每个声明式协议手写一份 XAML。
+                // For() 在没有 schema 时返回 null，所以对老协议不改变任何行为。
+                try
+                {
+                    view = Views.ConfigView.For(_host.Protocols, item.Id, _host.Context);
+                }
+                catch (Exception ex)
+                {
+                    _host.Log.Warn("生成配置界面失败：" + ex.Message, item.Id, "view");
+                }
+            }
+
             if (view != null) _viewCache[item.Id] = view;
             CurrentView = view;
         }

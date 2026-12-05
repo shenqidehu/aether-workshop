@@ -17,7 +17,7 @@
       "args": {
         "url": "${repo.raw}/assets/wallpapers/images/wp-01.jpg",
         "to": "${CACHE}\\wallpaper\\wp-01.jpg",
-        "retries": 2
+        "retries": "${cfg.downloadRetries}"
       }
     },
     {
@@ -27,7 +27,7 @@
       "when": "file.exists('${CACHE}\\wallpaper\\wp-01.jpg')",
       "args": {
         "path": "${CACHE}\\wallpaper\\wp-01.jpg",
-        "style": "fill"
+        "style": "${cfg.wallpaperStyle}"
       }
     },
     {

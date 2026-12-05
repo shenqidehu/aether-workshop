@@ -2,8 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Aether.Core.Config;
 using Aether.Core.Execution;
 using Aether.Foundation;
 
@@ -25,6 +27,12 @@ namespace Aether.Core.Protocols
         private readonly ActionPlanFile _plan;
         private readonly ILogSink _log;
 
+        /// <summary>protocol.json 的 config.schema 解析结果；未声明时为 null。</summary>
+        private readonly ConfigSchema _schema;
+
+        /// <summary>schema 自身的结构问题（作者写错了）。空表示合法或未声明。</summary>
+        private readonly List<SchemaIssue> _schemaIssues;
+
         public DeclarativeProtocol(ProtocolManifest manifest, ActionRegistry registry,
                                    ActionPlanFile plan, ILogSink log = null)
         {
@@ -32,17 +40,63 @@ namespace Aether.Core.Protocols
             _registry = registry ?? throw new ArgumentNullException(nameof(registry));
             _plan = plan;
             _log = log ?? NullLogSink.Instance;
+
+            // schema 在构造期就解析一次：加载期写错的东西不该拖到执行期才被发现。
+            // 解析失败不影响模块加载 —— 由 ValidateAsync 报字段级错误，用户看得到原因。
+            ConfigSchema.TryLoad(_manifest.Config, _manifest.Directory,
+                                 out _schema, out _schemaIssues);
         }
 
         public override ProtocolManifest Manifest => _manifest;
 
         public ActionPlanFile Plan => _plan;
 
+        /// <summary>配置 schema；模块没声明时为 null（配置界面据此显示"无需配置"）。</summary>
+        public ConfigSchema Schema => _schema;
+
+        /// <summary>schema 自身的结构错误。</summary>
+        public IReadOnlyList<SchemaIssue> SchemaIssues => _schemaIssues;
+
+        /// <summary>
+        /// 生效配置：配置文件里已有的值优先，缺的字段用 schema default 补齐。
+        ///
+        /// 为什么要补：${cfg.x} 在字段缺失时展开成空串，
+        /// 而空串进了 Convert.ToInt32 就是一个运行期异常 —— 正是 docs/09 §C-3 要消灭的那类报错。
+        /// </summary>
+        public JsonElement EffectiveConfig(IContext ctx)
+        {
+            JsonElement raw = default;
+            try { raw = ctx.Config.GetRaw(_manifest.Id); }
+            catch { }
+
+            if (_schema == null) return raw;
+            return _schema.MergeDefaults(raw);
+        }
+
         // ---------------------------------------------------------------- 体检
 
         public override Task<ValidateResult> ValidateAsync(IContext ctx, CancellationToken ct)
         {
             var problems = new List<string>();
+
+            // 0. config.schema —— 两类问题分开报：
+            //    · schema 写错（type 名拼错、required 指向不存在的属性）→ 模块作者的问题
+            //    · 数据不符合 schema（配置文件被手改坏）→ 数据的问题
+            //    混成一条只会让人去改错地方。
+            if (_schemaIssues.Count > 0)
+            {
+                foreach (var issue in _schemaIssues)
+                    problems.Add("config.schema 非法：" + issue.Describe());
+            }
+            else if (_schema != null)
+            {
+                var check = SchemaValidator.Check(_schema, EffectiveConfig(ctx));
+                if (!check.Ok)
+                {
+                    foreach (var issue in check.Issues)
+                        problems.Add("配置不符合 schema：" + issue.Describe());
+                }
+            }
 
             if (_plan == null || _plan.Actions == null || _plan.Actions.Count == 0)
             {

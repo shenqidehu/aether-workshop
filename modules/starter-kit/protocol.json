@@ -32,6 +32,6 @@
     "registry.write.hkcu"
   ],
   "config": {
-    "schema": ""
+    "schema": "config.schema.json"
   }
 }

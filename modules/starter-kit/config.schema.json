@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "title": "开箱配置",
+  "description": "starter-kit 的可调项。键名通过 ${cfg.<name>} 进入 actions.json，改完保存即生效。",
+  "properties": {
+    "downloadRetries": {
+      "type": "integer",
+      "title": "下载重试次数",
+      "description": "壁纸下载失败后重试几次；每次重试会换一个镜像源。0 表示只试一次。",
+      "default": 2,
+      "minimum": 0,
+      "maximum": 5
+    },
+    "wallpaperStyle": {
+      "type": "string",
+      "title": "壁纸填充方式",
+      "description": "壁纸铺满屏幕的方式：fill 拉伸铺满、fit 保持比例留黑边、tile 平铺。",
+      "enum": ["fill", "fit", "stretch", "center", "tile"],
+      "default": "fill"
+    }
+  },
+  "required": ["downloadRetries", "wallpaperStyle"]
+}

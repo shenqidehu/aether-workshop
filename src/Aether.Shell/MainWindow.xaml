@@ -4,7 +4,7 @@
         xmlns:vm="clr-namespace:Aether.Shell.ViewModels"
         Title="银狼 · 以太工坊"
         Icon="Assets/aether.ico"
-        Height="800" Width="1280"
+        Height="900" Width="1280"
         MinHeight="620" MinWidth="980"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource Brush.Bg}"
@@ -330,8 +330,15 @@
                 <Grid Grid.Row="2" Margin="{StaticResource Space.Pad.Page}">
 
                     <!-- 协议自带的界面（模块 manifest 的 view 字段）。
-                         页面切换走 Anim.PageIn：200 ms 淡入 + 上移 8px，播完即止。 -->
+                         页面切换走 Anim.PageIn：200 ms 淡入 + 上移 8px，播完即止。
+
+                         VerticalContentAlignment / HorizontalContentAlignment 必须显式设成 Stretch：
+                         ContentControl 这两项默认是 Top / Left，内容按 DesiredSize 排列而不拉伸，
+                         结果就是视图里的 ScrollViewer 只拿到内容高度（W3 的配置页第二个字段
+                         因此被挤出可视区，只剩第一个字段可见）。 -->
                     <ContentControl Content="{Binding CurrentView}"
+                                    VerticalContentAlignment="Stretch"
+                                    HorizontalContentAlignment="Stretch"
                                     Visibility="{Binding HasCustomView, Converter={StaticResource BoolToVis}}"
                                     RenderTransformOrigin="0.5,0.5">
                         <ContentControl.RenderTransform>

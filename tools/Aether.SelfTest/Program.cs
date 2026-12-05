@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Aether.Capabilities.Registry;
@@ -1169,6 +1170,201 @@ namespace Aether.SelfTest
             }
             catch (Exception ex) { Report("Sdk", false, ex.Message); decFail++; }
 
+            // ---- 19. config.schema：合法通过 / 非法给字段级错误（W3）----
+            // 两类错误必须能分开：schema 写错是作者的问题，数据不合规是配置的问题。
+            try
+            {
+                const string goodSchema = @"{
+  ""type"": ""object"",
+  ""required"": [""retries"", ""style""],
+  ""properties"": {
+    ""retries"": { ""type"": ""integer"", ""minimum"": 0, ""maximum"": 5, ""default"": 2,
+                    ""title"": ""下载重试次数"" },
+    ""style"":   { ""type"": ""string"", ""enum"": [""fill"", ""fit""], ""default"": ""fill"" }
+  }
+}";
+
+                // 两处作者错误：type 拼成 "int"；required 指向不存在的 "retry"
+                const string badSchema = @"{
+  ""type"": ""object"",
+  ""required"": [""retry""],
+  ""properties"": {
+    ""retries"": { ""type"": ""int"" },
+    ""style"":   { ""type"": ""string"" }
+  }
+}";
+
+                var goodOk = ConfigSchema.Parse(goodSchema, "selftest:good", out var good, out var goodIssues);
+
+                var badOk = ConfigSchema.Parse(badSchema, "selftest:bad", out _, out var badIssues);
+                var typeErr = badIssues.FirstOrDefault(i =>
+                    i.Kind == SchemaIssueKind.SchemaInvalid &&
+                    i.Path == "config.schema.properties.retries.type" &&
+                    i.Actual.Contains("int"));
+                var reqErr = badIssues.FirstOrDefault(i =>
+                    i.Kind == SchemaIssueKind.SchemaInvalid &&
+                    i.Path.StartsWith("config.schema.required[0]", StringComparison.Ordinal) &&
+                    i.Message.Contains("retry"));
+
+                // 同一份 schema 上跑一次坏数据：错误必须是 DataInvalid，且路径指向配置键
+                var badData = JsonSerializer.SerializeToElement(new Dictionary<string, object>
+                {
+                    ["retries"] = 9,      // 超过 maximum 5
+                    ["style"] = "cover"   // 不在 enum 内
+                });
+                var dataCheck = SchemaValidator.Check(good, badData);
+                var rangeErr = dataCheck.Issues.FirstOrDefault(i =>
+                    i.Kind == SchemaIssueKind.DataInvalid && i.Path == "retries");
+                var enumErr = dataCheck.Issues.FirstOrDefault(i =>
+                    i.Kind == SchemaIssueKind.DataInvalid && i.Path == "style");
+
+                // schema 非法时，DeclarativeProtocol 必须在 Validate 阶段就报出来
+                var mf = new ProtocolManifest
+                {
+                    Id = "_cfg_bad_schema",
+                    Name = "坏 schema",
+                    Type = "declarative",
+                    Config = new ConfigSpec { Schema = badSchema }
+                };
+                var plan = new ActionPlanFile
+                {
+                    Actions =
+                    {
+                        new ActionSpec
+                        {
+                            Id = "n", Type = "shell.notify", Desc = "提示",
+                            Args = { ["title"] = "t", ["message"] = "m" }
+                        }
+                    }
+                };
+                var cfgProto = new DeclarativeProtocol(mf, registry, plan);
+                var vr = await cfgProto.ValidateAsync(ctx, CancellationToken.None);
+                var validateReports = !vr.Ok && vr.Problems.Any(p =>
+                    p.Contains("config.schema 非法") && p.Contains("config.schema.properties.retries.type"));
+
+                // schema 合法、但配置文件被手改坏了 → Validate 同样要拦，不能等到执行才炸
+                const string dataPid = "_cfg_bad_data";
+                var mf2 = new ProtocolManifest
+                {
+                    Id = dataPid,
+                    Name = "坏数据",
+                    Type = "declarative",
+                    Config = new ConfigSpec { Schema = goodSchema }
+                };
+                var cfgProto2 = new DeclarativeProtocol(mf2, registry, plan);
+                ctx.Config.Set(dataPid, badData);
+                var vr2 = await cfgProto2.ValidateAsync(ctx, CancellationToken.None);
+                var validateRejectsData = !vr2.Ok && vr2.Problems.Any(p =>
+                    p.Contains("配置不符合 schema") && p.Contains("retries"));
+                try { File.Delete(ctx.Config.PathFor(dataPid)); } catch { }
+
+                var ok = goodOk && goodIssues.Count == 0
+                         && !badOk
+                         && typeErr != null && reqErr != null
+                         && dataCheck.SchemaOk && !dataCheck.Ok
+                         && rangeErr != null && enumErr != null
+                         && validateReports && validateRejectsData;
+
+                Console.WriteLine($"  · {"SchemaGood",-12} {(goodOk ? "通过" : "失败")}：2 个字段、1 个 enum、1 段范围");
+                Console.WriteLine($"  · {"SchemaBad",-12} {badIssues.Count} 条字段级错误，例：");
+                foreach (var i in badIssues.Take(3))
+                    Console.WriteLine($"       {i.Kind} | {i.Describe()}");
+                Console.WriteLine($"  · {"DataBad",-12} {dataCheck.Issues.Count} 条数据级错误，例：");
+                foreach (var i in dataCheck.Issues.Take(3))
+                    Console.WriteLine($"       {i.Kind} | {i.Describe()}");
+
+                Report("SchemaValid", ok, ok
+                    ? $"合法 schema 通过；坏 schema 报 {badIssues.Count} 条字段级错误；" +
+                      $"坏数据报 {dataCheck.Issues.Count} 条数据级错误；两类都被 Validate 拦住"
+                    : $"good={goodOk} bad={badOk} typeErr={typeErr != null} reqErr={reqErr != null} " +
+                      $"dataOk={dataCheck.Ok} range={rangeErr != null} enum={enumErr != null} " +
+                      $"validate={validateReports} validateData={validateRejectsData}");
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("SchemaValid", false, ex.Message); decFail++; }
+
+            // ---- 20. schema 默认值 → 配置对象 → 改值 → 回写 → 重读一致（W3）----
+            try
+            {
+                const string pid = "_cfg_bind";
+                const string schemaJson = @"{
+  ""type"": ""object"",
+  ""required"": [""retries"", ""style""],
+  ""properties"": {
+    ""retries"": { ""type"": ""integer"", ""minimum"": 0, ""maximum"": 5, ""default"": 2 },
+    ""style"":   { ""type"": ""string"", ""enum"": [""fill"", ""fit""], ""default"": ""fill"" },
+    ""enabled"": { ""type"": ""boolean"", ""default"": true }
+  }
+}";
+
+                var mf = new ProtocolManifest
+                {
+                    Id = pid,
+                    Name = "配置绑定自测",
+                    Type = "declarative",
+                    Config = new ConfigSpec { Schema = schemaJson }
+                };
+                var plan = new ActionPlanFile
+                {
+                    Actions =
+                    {
+                        new ActionSpec
+                        {
+                            Id = "n", Type = "shell.notify", Desc = "提示",
+                            Args = { ["title"] = "t", ["message"] = "m" }
+                        }
+                    }
+                };
+                var cfgProto = new DeclarativeProtocol(mf, registry, plan);
+
+                // 1) 配置文件不存在 → 生成的对象必须是 schema 默认值
+                var generated = cfgProto.EffectiveConfig(ctx);
+                var genRetries = generated.GetProperty("retries").GetInt32();
+                var genStyle = generated.GetProperty("style").GetString();
+                var genEnabled = generated.GetProperty("enabled").GetBoolean();
+
+                // 2) 改值 → 回写（和 ConfigView 保存走的是同一个 ConfigStore）
+                var changed = JsonSerializer.SerializeToElement(new Dictionary<string, object>
+                {
+                    ["retries"] = 4,
+                    ["style"] = "fit",
+                    ["enabled"] = false
+                });
+                var wrote = ctx.Config.Set(pid, changed);
+
+                // 3) 重读：GetRaw 直接读盘，不走内存缓存
+                var readBack = cfgProto.EffectiveConfig(ctx);
+                var rbRetries = readBack.GetProperty("retries").GetInt32();
+                var rbStyle = readBack.GetProperty("style").GetString();
+                var rbEnabled = readBack.GetProperty("enabled").GetBoolean();
+
+                // 4) 改后的值也要能通过校验（界面保存前的自检走这条）
+                var check = SchemaValidator.Check(cfgProto.Schema, readBack);
+
+                var vr = await cfgProto.ValidateAsync(ctx, CancellationToken.None);
+
+                var ok = cfgProto.Schema != null
+                         && genRetries == 2 && genStyle == "fill" && genEnabled
+                         && wrote
+                         && rbRetries == 4 && rbStyle == "fit" && !rbEnabled
+                         && check.Ok
+                         && vr.Ok;
+
+                Console.WriteLine($"  · {"Defaults",-12} retries={genRetries} style={genStyle} enabled={genEnabled}");
+                Console.WriteLine($"  · {"RoundTrip",-12} retries={rbRetries} style={rbStyle} enabled={rbEnabled}");
+                Console.WriteLine($"  · {"Validate",-12} {(vr.Ok ? "通过" : vr.Message)}");
+
+                Report("SchemaBind", ok, ok
+                    ? $"默认值 {genRetries}/{genStyle}/{genEnabled} → 改后 {rbRetries}/{rbStyle}/{rbEnabled}，" +
+                      $"回写重读一致，校验通过"
+                    : $"gen={genRetries}/{genStyle}/{genEnabled} wrote={wrote} read={rbRetries}/{rbStyle}/{rbEnabled} " +
+                      $"check={check.Ok} validate={vr.Ok}");
+
+                try { File.Delete(ctx.Config.PathFor(pid)); } catch { }
+                if (ok) decPass++; else decFail++;
+            }
+            catch (Exception ex) { Report("SchemaBind", false, ex.Message); decFail++; }
+
             Console.WriteLine();
             Console.WriteLine($"---- 声明式轨道：{decPass} 通过 / {decFail} 失败 ----");
             Console.WriteLine();
@@ -1184,6 +1380,13 @@ namespace Aether.SelfTest
             Console.WriteLine();
             Console.WriteLine("---- 结果 ----");
             Console.WriteLine($"协议      : {report.ProtocolId}");
+
+            // 分组计数器各自独立，这里汇总成总数：直接 + 模块 + 美化 + 优化 + 声明式。
+            // 美化段的 Network / Download 两项依赖网络，断网时不计数，所以总数会是 41 而不是 43。
+            var totalPass = pass + modPass + btyPass + optPass + decPass;
+            var totalFail = fail + modFail + btyFail + optFail + decFail;
+            Console.WriteLine($"自测项数  : {totalPass + totalFail} 项（通过 {totalPass} / 失败 {totalFail}）" +
+                              (btyPass + btyFail < 5 ? " · 断网：美化段 Network 项未计" : string.Empty));
             Console.WriteLine($"总计      : {report.Total} 步");
             Console.WriteLine($"成功      : {report.OkCount}");
             Console.WriteLine($"跳过      : {report.SkipCount}");
