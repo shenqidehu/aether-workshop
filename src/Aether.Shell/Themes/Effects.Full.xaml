@@ -1,0 +1,103 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- ============================================================
+         银狼 · 以太工坊 —— 动效层 · Full（A 档：硬件加速）
+         与 Effects.Lite / Effects.None 导出完全相同的 key 集合，
+         视图只写 {StaticResource Anim.*} / {StaticResource Effect.*}
+         换档零改视图。
+         规则：单次动画 ≤ 200 ms；循环动画仅限等待态（ProgressFlow / Loader）。
+         本字典不含任何颜色字面量，颜色取自 Colors.xaml。
+         ============================================================ -->
+
+    <!-- ==================== 时长（毫秒，供视图组 Storyboard 用） ==================== -->
+    <sys:Double x:Key="Anim.Duration.Fast">150</sys:Double>
+    <sys:Double x:Key="Anim.Duration.Base">180</sys:Double>
+    <sys:Double x:Key="Anim.Duration.Slow">200</sys:Double>
+
+    <!-- ==================== 位移量（像素） ==================== -->
+    <sys:Double x:Key="Anim.Shift.Page">8</sys:Double>
+    <sys:Double x:Key="Anim.Shift.Glitch">3</sys:Double>
+
+    <!-- ==================== 页面切换：淡入 + 上移 8px，200 ms ==================== -->
+    <Storyboard x:Key="Anim.FadeIn">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0" To="1" Duration="0:0:0.2" />
+    </Storyboard>
+
+    <Storyboard x:Key="Anim.PageIn">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0" To="1" Duration="0:0:0.2" />
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)"
+                         From="8" To="0" Duration="0:0:0.2">
+            <DoubleAnimation.EasingFunction>
+                <CubicEase EasingMode="EaseOut" />
+            </DoubleAnimation.EasingFunction>
+        </DoubleAnimation>
+    </Storyboard>
+
+    <!-- ==================== 导航悬停 glitch：3 帧位移，180 ms ==================== -->
+    <Storyboard x:Key="Anim.NavHover">
+        <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.X)"
+                                      Duration="0:0:0.18">
+            <DiscreteDoubleKeyFrame KeyTime="0:0:0" Value="0" />
+            <DiscreteDoubleKeyFrame KeyTime="0:0:0.06" Value="3" />
+            <DiscreteDoubleKeyFrame KeyTime="0:0:0.12" Value="0" />
+        </DoubleAnimationUsingKeyFrames>
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0.6" To="1" Duration="0:0:0.18" />
+    </Storyboard>
+
+    <!-- ==================== 卡片悬停微光：边框渐变亮，150 ms ==================== -->
+    <Storyboard x:Key="Anim.CardGlow">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0.8" To="1" Duration="0:0:0.15" />
+    </Storyboard>
+
+    <!-- ==================== 确认浮层：缩放 0.96→1 + 淡入，160 ms ==================== -->
+    <Storyboard x:Key="Anim.ConfirmIn">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0" To="1" Duration="0:0:0.16" />
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)"
+                         From="0.96" To="1" Duration="0:0:0.16">
+            <DoubleAnimation.EasingFunction>
+                <CubicEase EasingMode="EaseOut" />
+            </DoubleAnimation.EasingFunction>
+        </DoubleAnimation>
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)"
+                         From="0.96" To="1" Duration="0:0:0.16">
+            <DoubleAnimation.EasingFunction>
+                <CubicEase EasingMode="EaseOut" />
+            </DoubleAnimation.EasingFunction>
+        </DoubleAnimation>
+    </Storyboard>
+
+    <!-- ==================== 等待态循环（仅「执行中 / 等待」可见时存在） ==================== -->
+
+    <!-- 数据流进度条：渐变偏移循环 -->
+    <Storyboard x:Key="Anim.ProgressFlow" RepeatBehavior="Forever">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0.55" To="1" Duration="0:0:0.2"
+                         AutoReverse="True" RepeatBehavior="Forever" />
+    </Storyboard>
+
+    <!-- 像素加载器：错开闪烁循环 -->
+    <Storyboard x:Key="Anim.Loader" RepeatBehavior="Forever">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0.25" To="1" Duration="0:0:0.2"
+                         AutoReverse="True" RepeatBehavior="Forever" />
+    </Storyboard>
+
+    <!-- ==================== 视觉 Effect ==================== -->
+    <DropShadowEffect x:Key="Effect.Shadow"
+                      Color="{StaticResource Color.Bg}"
+                      BlurRadius="12" ShadowDepth="4" Opacity="0.55" />
+    <DropShadowEffect x:Key="Effect.ShadowStrong"
+                      Color="{StaticResource Color.Bg}"
+                      BlurRadius="20" ShadowDepth="8" Opacity="0.7" />
+    <DropShadowEffect x:Key="Effect.Glow"
+                      Color="{StaticResource Color.Purple}"
+                      BlurRadius="14" ShadowDepth="0" Opacity="0.45" />
+
+</ResourceDictionary>

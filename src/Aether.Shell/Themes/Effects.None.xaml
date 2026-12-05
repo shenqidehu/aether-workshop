@@ -1,0 +1,35 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- ============================================================
+         银狼 · 以太工坊 —— 动效层 · None（C / D 档：无动效无 Effect）
+         key 集合与 Effects.Full / Effects.Lite 完全一致。
+         Anim.* 全部为空 Storyboard（零 Animation 对象，静止态零开销），
+         Effect.* 全部为 null。视图不改一行。
+         ============================================================ -->
+
+    <!-- ==================== 时长 ==================== -->
+    <sys:Double x:Key="Anim.Duration.Fast">150</sys:Double>
+    <sys:Double x:Key="Anim.Duration.Base">180</sys:Double>
+    <sys:Double x:Key="Anim.Duration.Slow">200</sys:Double>
+
+    <!-- ==================== 位移量 ==================== -->
+    <sys:Double x:Key="Anim.Shift.Page">8</sys:Double>
+    <sys:Double x:Key="Anim.Shift.Glitch">3</sys:Double>
+
+    <!-- ==================== 空 Storyboard：同名 key，零动画 ==================== -->
+    <Storyboard x:Key="Anim.FadeIn" />
+    <Storyboard x:Key="Anim.PageIn" />
+    <Storyboard x:Key="Anim.NavHover" />
+    <Storyboard x:Key="Anim.CardGlow" />
+    <Storyboard x:Key="Anim.ConfirmIn" />
+    <Storyboard x:Key="Anim.ProgressFlow" />
+    <Storyboard x:Key="Anim.Loader" />
+
+    <!-- ==================== 视觉 Effect：C / D 档不启用 ==================== -->
+    <x:Null x:Key="Effect.Shadow" />
+    <x:Null x:Key="Effect.ShadowStrong" />
+    <x:Null x:Key="Effect.Glow" />
+
+</ResourceDictionary>

@@ -1,0 +1,68 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!-- ============================================================
+         银狼 · 以太工坊 —— 动效层 · Lite（B 档：DWM 关闭 / 实际走 CPU）
+         key 集合与 Effects.Full 完全一致，区别只有实现：
+         动画仅位移 / 透明度，Effect.* 全部为 null（不创建任何 Effect 对象）。
+         循环动画仍仅限等待态。
+         ============================================================ -->
+
+    <!-- ==================== 时长 ==================== -->
+    <sys:Double x:Key="Anim.Duration.Fast">150</sys:Double>
+    <sys:Double x:Key="Anim.Duration.Base">180</sys:Double>
+    <sys:Double x:Key="Anim.Duration.Slow">200</sys:Double>
+
+    <!-- ==================== 位移量 ==================== -->
+    <sys:Double x:Key="Anim.Shift.Page">8</sys:Double>
+    <sys:Double x:Key="Anim.Shift.Glitch">3</sys:Double>
+
+    <!-- ==================== 页面切换：仅淡入 ==================== -->
+    <Storyboard x:Key="Anim.FadeIn">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0" To="1" Duration="0:0:0.2" />
+    </Storyboard>
+
+    <Storyboard x:Key="Anim.PageIn">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0" To="1" Duration="0:0:0.2" />
+    </Storyboard>
+
+    <!-- ==================== 导航悬停：仅透明度 ==================== -->
+    <Storyboard x:Key="Anim.NavHover">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0.6" To="1" Duration="0:0:0.18" />
+    </Storyboard>
+
+    <!-- ==================== 卡片悬停：仅透明度 ==================== -->
+    <Storyboard x:Key="Anim.CardGlow">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0.8" To="1" Duration="0:0:0.15" />
+    </Storyboard>
+
+    <!-- ==================== 确认浮层：仅淡入 ==================== -->
+    <Storyboard x:Key="Anim.ConfirmIn">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0" To="1" Duration="0:0:0.16" />
+    </Storyboard>
+
+    <!-- ==================== 等待态循环 ==================== -->
+    <Storyboard x:Key="Anim.ProgressFlow" RepeatBehavior="Forever">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0.55" To="1" Duration="0:0:0.2"
+                         AutoReverse="True" RepeatBehavior="Forever" />
+    </Storyboard>
+
+    <Storyboard x:Key="Anim.Loader" RepeatBehavior="Forever">
+        <DoubleAnimation Storyboard.TargetProperty="(UIElement.Opacity)"
+                         From="0.25" To="1" Duration="0:0:0.2"
+                         AutoReverse="True" RepeatBehavior="Forever" />
+    </Storyboard>
+
+    <!-- ==================== 视觉 Effect：B 档不启用，key 保留为 null ==================== -->
+    <x:Null x:Key="Effect.Shadow" />
+    <x:Null x:Key="Effect.ShadowStrong" />
+    <x:Null x:Key="Effect.Glow" />
+
+</ResourceDictionary>
