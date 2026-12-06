@@ -131,6 +131,9 @@ jobs:
           "hash=$hash" >> $env:GITHUB_OUTPUT
           "name=$($zip.BaseName)" >> $env:GITHUB_OUTPUT
           "size=$mb" >> $env:GITHUB_OUTPUT
+          # 字节数单独出一个：updates.json 的 size 字段是字节，不是 MB。
+          # 拿 $mb 四舍五入过再乘回去会有误差，更新器按 size 校验会失败。
+          "sizeBytes=$($zip.Length)" >> $env:GITHUB_OUTPUT
 
           Write-Host "产物       : $($zip.Name) ($mb MB)"
           Write-Host "SHA256     : $hash"
@@ -236,3 +239,71 @@ jobs:
           }
 
           gh release view $tag --json url -q .url
+
+      # ====================================================================
+      # 回填 updates.json（发版后同步产物指纹）
+      # ====================================================================
+      # 为什么必须在 CI 里做，而不是靠本地 tools/publish.ps1：
+      #   zip 里记录了各文件的时间戳，同样的源码在本地和在 runner 上打出来的
+      #   字节不同，sha256 也就不同。updates.json 若留的是本地哈希，
+      #   更新器下载 CI 的产物后按 sha256 校验必然失败 ——
+      #   发版成功，但「联网更新」这条路是断的。v0.6.0 就是这么断过一次。
+      #
+      # 为什么切到 main 再提交：tag 触发时 HEAD 是游离的，直接 commit 不落在任何分支。
+      # 为什么 pull --rebase：CI 跑这几分钟里 main 可能已经前进。
+      # 为什么带 [skip ci]：这次提交会再触发一次 push:main 构建，形成循环。
+      - name: 回填 updates.json 并提交回 main
+        if: github.ref_type == 'tag' || inputs.release == true
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $ver     = '${{ steps.ver.outputs.version }}'
+          $hash    = '${{ steps.pkg.outputs.hash }}'
+          $bytes   = [long]'${{ steps.pkg.outputs.sizeBytes }}'
+          $zipName = '${{ steps.pkg.outputs.name }}.zip'
+          $tag     = '${{ github.ref_name }}'
+
+          Write-Host "回填目标 : v$ver"
+          Write-Host "sha256   : $hash"
+          Write-Host "size     : $bytes 字节"
+
+          if (-not $bytes -or $bytes -le 0) { throw 'sizeBytes 无效，检查「收集产物信息」步骤' }
+
+          git fetch origin main
+          git checkout main
+          git pull --rebase origin main
+
+          $path = 'updates.json'
+          if (-not (Test-Path $path)) { throw '仓库根没有 updates.json' }
+
+          $json = Get-Content $path -Raw | ConvertFrom-Json
+          if (-not $json.shell) { throw 'updates.json 缺 shell 段' }
+
+          $oldHash = $json.shell.sha256
+
+          $json.shell.latest = $ver
+          $json.shell.sha256 = $hash
+          $json.shell.size   = $bytes
+          $json.shell.url    = "https://github.com/${{ github.repository }}/releases/download/$tag/$zipName"
+
+          # 无 BOM UTF-8，与现有文件一致
+          $text = $json | ConvertTo-Json -Depth 12
+          [System.IO.File]::WriteAllText((Join-Path $PWD $path),
+              $text + "`n",
+              (New-Object System.Text.UTF8Encoding($false)))
+
+          if ($oldHash -eq $hash) {
+            Write-Host '指纹未变，无需提交'
+            exit 0
+          }
+
+          Write-Host "指纹变化 : $oldHash -> $hash"
+
+          git config user.name  'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add $path
+          git commit -m "chore(release): updates.json 回填 v$ver 产物指纹 [skip ci]"
+          git push origin main
+
+          Write-Host '已回填并推送回 main'
