@@ -28,7 +28,7 @@
 | 技术栈 | **.NET 6.0.36 self-contained + WPF**（.NET 7+ 从未支持 Win7，.NET 8+ 要 Win10 1607+） |
 | 目标框架 | `net6.0-windows`，RID `win-x64` |
 | 目标机 | 希沃交互一体机 / Win7 SP1 / i3-i5 4-6 代 / Intel HD 4400-4600 / **4 GB RAM** / 128 GB SSD / **1920×1080** / 红外触摸 |
-| 当前版本 | Shell `0.4.2`（未升），4 个模块：美化 0.3.1 / 优化 0.4.0 / 诊断 0.1.0 / 开箱配置 0.1.0 |
+| 当前版本 | Shell `0.6.0`（已发 tag `v0.6.0`）；4 个内置协议：美化 `0.4.0` / 优化 `0.6.0` / 诊断 `0.1.0` / starter-kit `0.2.0` |
 
 ---
 
@@ -38,9 +38,9 @@
 绿色版 SDK 在 `D:\dotnet-sdk6`（6.0.428）。
 
 ```powershell
-# 构建单个项目（唯一可用的调用方式，仓库目前没有 sln）
+# 构建整个解决方案（v0.6 起有 sln，9 个项目：src 8 个 + tools 1 个）
 $env:DOTNET_ROOT="D:\dotnet-sdk6"
-& "D:\dotnet-sdk6\dotnet.exe" build <csproj> -c Debug -v q --nologo
+& "D:\dotnet-sdk6\dotnet.exe" build AetherWorkshop.sln -c Debug
 
 # 自测（注意运行目录是 net6.0-windows，不是 net6.0）
 cd tools\Aether.SelfTest\bin\Debug\net6.0-windows
@@ -50,17 +50,31 @@ cd tools\Aether.SelfTest\bin\Debug\net6.0-windows
 .\tools\publish.ps1 -Output publish/win-x64 -Zip
 ```
 
-**自测程序位置陷阱**：`tools\Aether.SelfTest\bin\Debug\net6.0\` 是一个**残留的假目录**
-（早期 TargetFramework 变更留下的空壳）。真正的输出在 `net6.0-windows`。
-跑错目录的表现是「只跑 8 个能力测试，声明式测试整套静默消失」。
+**自测输出目录**：真正的输出在 `net6.0-windows`。
+`net6.0\`（不带 `-windows`）是早期 TargetFramework 变更留下的空壳，已在 v0.6 清理时删掉。
+**如果它又出现了，说明某个项目的 `TargetFramework` 被改错了** —— 这不是残留，是新问题。
 
 **Win7 虚拟机**（只用于版本最终测试，见 §5.3）：
 ```
 D:\vm\win7-dev\vm\win7-dev.vmx   2 vCPU（⚠️ ≥4 会 BSOD 0x5D）  3 GB RAM
 账号 aaa / 123456   机器名 WIN7DEV
 ```
-部署方式：`Compress-Archive` → `copyFileFromHostToGuest` → 客户机内 `7za.exe x`。
+**往 VM 里送文件只有一条路走得通**：
+
+```powershell
+# 主机：起一个 HTTP 服务（绑 0.0.0.0，VM 走 NAT 网段访问）
+cd publish ; python -m http.server 8000 --bind 0.0.0.0
+# 客户机：certutil 拉（写到 C:\Users\aaa\ 下，写 D:\ 根会 Access denied）
+certutil -urlcache -split -f http://192.168.200.1:8000/aether-workshop-v0.6.0-win7-x64.zip C:\Users\aaa\swt.zip
+```
+
+以下两条**实测走不通，别再试**：
+- `copyFileFromHostToGuest` —— 报「您没有对此文件的访问权限」，GUI 与 nogui 模式都一样
+- 共享文件夹 —— 报 `The specified path is invalid`，即使 `.vmx` 里设了
+  `isolation.tools.hgfs.disable = "FALSE"` 且 `vmhgfs` 服务 RUNNING 也不行
+
 `vmrun start` 前台会挂住，必须 `Start-Process -PassThru`；`runProgramInGuest` 不可用。
+VNC 注入命令时**不要带引号**，VNC 通道会吞掉 `"`。
 
 ---
 
@@ -90,9 +104,11 @@ Foundation / Capabilities / Core / Sdk **不得引用 WPF**。
 
 ### 2.2 十二个能力服务
 
-`Archive` `Crypto` `Diag` `Http`（含 `MirrorService` 镜像降级）`Icon` `Image`
-`Process` `Registry`（写前自动快照）`Shell`（快捷方式 / 关联 / NotifyChanged）
-`Wallpaper` `Update`（待建）`Asset`（待建）
+`ArchiveService` `LocalAssetService` `CryptoService` `HttpService` + `MirrorService`（镜像降级）
+`IconService` `ImageService` `ProcessService` `RegistryService`（写前自动快照）
+`ShellService`（快捷方式 / 关联 / NotifyChanged）`UpdateService`（更新器）`WallpaperService`
+
+> 没有 `DiagService`。诊断能力由 `Aether.Protocols.Diagnostics` 协议自己实现，不在能力层。
 
 ### 2.3 权限系统（v0.5.1 起，已完成）
 
@@ -117,11 +133,13 @@ Foundation / Capabilities / Core / Sdk **不得引用 WPF**。
 | `AppPaths.Modules` | `<Root>\modules\` |
 | `AppPaths.Config` | `data\config\` |
 | `AppPaths.Backup` | `data\backup\`（注册表快照、壁纸原图基准） |
-| `AppPaths.Wallpapers` / `Icons` | `data\wallpapers\` / `data\icons\` |
+| `AppPaths.Assets` | `data\assets\`（运行时下载的素材落这里） |
+| `AppPaths.Wallpapers` / `Icons` | `data\assets\wallpapers\` / `data\assets\icons\` |
+| `AppPaths.ThemeDir` | `<Root>\assets\theme\`（**注意：这个在 Root 下，不在 data 下**） |
 
 ---
 
-## 3. 已完成（P0 + P1，已提交 `dc5e290`，**未推送**）
+## 3. 已完成（P0 + P1，commit `dc5e290`，已随 v0.5.1 推送）
 
 ### 3.1 P0：声明式轨道
 
@@ -147,11 +165,12 @@ Foundation / Capabilities / Core / Sdk **不得引用 WPF**。
 | `requires` 预检 | `ProtocolManager.EvaluateRequires()` → `Usable` / `UnavailableReason` |
 | 不可用态 UI | 导航置灰 + `⊙ 原因` + 「当前环境不满足运行条件」卡片 |
 
-### 3.3 验证证据（上一轮实测，可复现）
+### 3.3 验证证据（P0+P1 收尾时实测，可复现）
 
 ```
 构建        Shell / Sdk / SelfTest 均 0 警告 0 错误
 自测        直接测试 8/0 · 模块 4/0 · 美化 5/0 · 优化 4/0 · 声明式 14/0 → 全部通过
+            （v0.6.0 已增至 10/4/5/4/20 = 43 项，见 §5.2）
 关键断言    ✔ Registry 27 条指令全部注册
             ✔ PermMap 27 条指令全部有权限映射 · 12 个权限词
             ✔ PermDeny 缺 fs.write.data 时被拒；授予后放行
@@ -261,7 +280,7 @@ S5  Win7 VM + 360 最终测试 → tag v0.6.0 → 推送（用户确认后）
 |---|---|---|
 | **初级测试**（每次改动） | **本机 Win11 26300** | `dotnet build` 0/0 · `Aether.SelfTest` 全绿 · UI Automation 驱动关键路径 |
 | **集成测试**（S4） | 本机 | 四个协议各跑一次重放 · 主题漂移检查 · 触控尺寸检查 |
-| **版本最终测试**（S5） | **Win7 SP1 VM** | 启动 → 四协议 → 美化重放 → 优化重放 → **装 360 验证 R1 四层结构** |
+| **版本最终测试**（S5） | **Win7 SP1 VM** | 启动 → 四协议 → 美化重放 → 优化重放 → **装 360 验证 W4 四层结构** |
 
 **不要再每改一行就起 VM。** 本机能验的都在本机验；VM 只做最终一关。
 
@@ -271,7 +290,8 @@ S5  Win7 VM + 360 最终测试 → tag v0.6.0 → 推送（用户确认后）
 以太紫 #A855F7   以太青 #22D3EE   警示粉 #F472B6   成功绿 #34D399
 底色 #0A0A10     卡片 #14141F
 ```
-R2 之后这些必须全部走 `Themes/Colors.xaml` 的 key，XAML 里**不得出现 `#RRGGBB` 字面量**。
+W2 之后这些必须全部走 `Themes/Colors.xaml` 的 key，XAML 里**不得出现 `#RRGGBB` 字面量**。
+（`Colors.xaml` 管颜色，`Tokens.xaml` 管尺寸 / 字号 / 间距 / 圆角，两个文件职责不重叠。）
 
 ### 5.5 已拒绝的设计（不要再提）
 
@@ -279,7 +299,7 @@ R2 之后这些必须全部走 `Themes/Colors.xaml` 的 key，XAML 里**不得�
 |---|---|
 | 给每个能力方法加权限断言 | 能力方法不知道 `protocolId`，签名侵入太大。指令层 + 两个参数级闸门已覆盖声明式全部动作 |
 | 权限不足就拒绝加载模块 | 用户连原因都看不到。改为削权限 + Warn + `Validate` 里报 |
-| 「先告警不拦截」过渡期 | 三个内置 manifest 补齐后自测全绿，没有过渡必要 |
+| 「先告警不拦截」过渡期 | 内置 manifest 补齐后自测全绿，没有过渡必要 |
 | `Aether.Sdk` 做类型再导出 | Roslyn `global using` 不传播到引用者，做不到 |
 | 真热重载协议 | .NET 无法卸载程序集。只做「延迟替换 + 提示重启」 |
 
@@ -287,53 +307,45 @@ R2 之后这些必须全部走 `Themes/Colors.xaml` 的 key，XAML 里**不得�
 
 ## 6. 模型与子 Agent
 
-**实测事实（本会话）**：
+**当前可用路由**（v0.6.0 迁移后实测）：
 
 ```
-list_subagent_models()                     → 唯一 provider：w — WorkBuddy 网关
-list_subagent_models(provider="w")         → 唯一模型：w/deepseek-v4.1-flash
-list_subagent_models(provider="guo")       → Error: not allowed for this Session
-list_subagent_models(provider="minimax")   → Error: not allowed for this Session
-subagent(provider="guo", model="minimax-m4")
-  → Error: child LLM route "guo/minimax-m4" is not allowed for this Session;
-           without a recorded model-selection policy, explicit selection is limited to the parent route
+list_subagent_models()          → w（WorkBuddy 网关）· workg（guo）
+list_subagent_models("workg")   → workg/deepseek-v4.1-flash · workg/minimax-m4
 ```
 
-**`guo` / MiniMax M4 在上一轮会话不可用，用户因此决定迁移到新会话。**
-新会话第一件事就是重测 —— 若 `guo` 已授权，美术类任务（R2 的视觉创作）派给 MiniMax M4；
-其余四个 agent 走 `w/deepseek-v4.1-flash`。
+**MiniMax M4 已可用。** provider id 是 **`workg`**，不是 `guo` ——
+`guo` 只是 provider 的显示名，传进 `provider=` 参数会报 `not allowed for this Session`。
+
+分工：美术 / 视觉类任务派 `workg/minimax-m4`；代码与文档任务走 `workg/deepseek-v4.1-flash`。
 
 **美术 agent 的任务书只发硬性要求，不发设计内容**（用户明确要求）。硬性要求原文见
-[docs/11 §8.3](11-新需求方案-v0.6.md)。不给配色、布局、风格、圆角策略、任何「应该看起来像 X」的描述。
+[docs/11 §8.3](docs/11-新需求方案-v0.6.md)。不给配色、布局、风格、圆角策略、任何「应该看起来像 X」的描述。
 
 ---
 
-## 7. 迁移后第一件事
+## 7. 接手后的第一步检查（约 3 分钟）
 
-按顺序：
-
-1. **重测模型可用性**
+1. **确认版本与提交状态**
+   ```powershell
+   git log --oneline -3      # 最新应是 v0.6.0 之后的提交
+   git status --short        # 应只有 win7-agent/ 未跟踪（用户自己的目录，别动）
    ```
-   list_subagent_models()
-   list_subagent_models(provider="guo")
-   ```
-   可用 → 美术走 MiniMax；不可用 → 全量 flash，并把结论告诉用户。
 
-2. **确认工作树**：`git status --short` 应为 37 项左右（P0+P1 成果，未提交）。
-   如果上一轮已提交，`git log --oneline -3` 能看到对应 commit。
-
-3. **本机基线复验**（约 3 分钟，确认迁移没丢东西）
+2. **本机基线复验**
    ```powershell
    $env:DOTNET_ROOT="D:\dotnet-sdk6"
-   & "D:\dotnet-sdk6\dotnet.exe" build src\Aether.Shell\Aether.Shell.csproj -c Debug -v q --nologo
+   & "D:\dotnet-sdk6\dotnet.exe" build AetherWorkshop.sln -c Debug
    cd tools\Aether.SelfTest\bin\Debug\net6.0-windows; .\Aether.SelfTest.exe
    ```
-   期望：0 警告 0 错误；自测 35 项全绿（8+4+5+4+14）。
+   期望：**0 警告 0 错误**；自测 **43 项全绿**（10 直接 + 4 模块 + 5 美化 + 4 优化 + 20 声明式）。
 
-4. **开工 S1**：R4 整理 → R2 三件套 → R6 manifest 骨架。
+3. **看主线**：`docs/12` 是唯一路线图。当前状态是 **v0.6.0 已发布、v0.7.0 未开工**。
 
-5. **不要做的事**：不要重新读一遍全部源码再问用户「要做什么」；不要动
-   `modules/` 下的 dll（它们是构建产物，改了没用）；不要在 R4 建 sln 之前逐项目 build 抱怨。
+4. **不要做的事**：
+   - 不要重新读一遍全部源码再问用户「要做什么」
+   - 不要动 `modules/` 下的 dll（构建产物，改了没用）
+   - 不要用 `repo_publish`（会把 `origin` 改写成 atomgit）
 
 ---
 
@@ -343,7 +355,7 @@ subagent(provider="guo", model="minimax-m4")
 |---|---|---|
 | Windows 路径进 JSON | `\t` 被解释成 TAB，路径静默变 `<TAB>mp-decl` | JSON 里双写 `\\`；`ExprEval` 的转义只认 `\'` `\"` `\\` |
 | 模块目录长出宿主 dll | `Aether.Core.dll` 等 4 个被复制进 `modules/<id>/` | `ProjectReference Private="false"` 只管一层，必须加 `AetherSdk_StripHostAssemblies` target |
-| 跑错自测目录 | 只跑 8 个测试，声明式整套静默消失 | 用 `net6.0-windows` 目录 |
+| 跑错自测目录 | 只跑部分测试，声明式整套静默消失 | 用 `net6.0-windows` 目录。`net6.0`（不带 -windows）是早期空壳，v0.6 清理时已删——**再出现就是某个项目的 TargetFramework 被改错了** |
 | 测试断言写错 | 比代码错更危险，会把正确代码判成错 | 上一轮 3 个断言写错：备份未考虑已存在、`minOs:"10.0"` 在 Win11 能过、把权限名当指令名 |
 | `AutomationProperties.Name` 放 DataTemplate 里 | 不生效，可访问名是 `Aether.Shell.ViewModels.NavItemViewModel` | 移到 `ItemContainerStyle` 的 Setter |
 | `repo_publish` 到 AtomGit | 会把 `origin` 改写成 atomgit | `git remote set-url origin https://github.com/shenqidehu/aether-workshop.git` |

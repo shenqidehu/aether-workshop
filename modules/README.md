@@ -418,14 +418,71 @@ MVVM 基类在 `Aether.Core.Mvvm`（`ViewModelBase` / `RelayCommand`），Core �
 
 | 协议 | id | 类型 | 版本 | 状态 |
 |---|---|---|---|---|
-| 桌面美化 | `desktop-beautify` | native | 0.3.1 | ✅ 带自绘界面，素材仓库 + 缩略图 + 原子写盘 |
-| 一键优化 | `one-click-optimize` | native | 0.4.0 | ✅ 五步，360 四级降级已实测 |
-| 开箱配置 | `starter-kit` | **declarative** | 0.1.0 | ✅ 纯 JSON 六步，声明式轨道参考实现；permissions 留空由动作自动推导 |
-| 诊断中心 | `diagnostics` | native | 0.1.0 | 🔧 骨架可用（5 步流水线），无独立视图，M5 补完整版 |
-| 资源下载 | `downloader` | — | — | ⏳ M6，依赖 `ctx.Archive` / `ctx.Crypto`（v0.5.0 已就位） |
+| 桌面美化 | `desktop-beautify` | native | 0.4.0 | ✅ 带自绘界面，素材仓库 + 缩略图 + 原子写盘 |
+| 一键优化 | `one-click-optimize` | native | 0.6.0 | ✅ 五步，360 四层压制（压制+共存）已实测 |
+| 开箱配置 | `starter-kit` | **declarative** | 0.2.0 | ✅ 纯 JSON 六步，声明式轨道参考实现；permissions 留空由动作自动推导 |
+| 诊断中心 | `diagnostics` | native | 0.1.0 | 🔧 骨架可用（5 步流水线），无独立视图，W8 补完整版 |
+| 下载中心 | `download-center` | native | — | ⏳ W9，v0.7 起做（原「资源下载」升级而来） |
+
+前四个是**内置协议**，和本体同仓库、同版本节奏发布。下载中心是内置的分发基础设施——
+通道本身不能是扩展，否则就成了「先装扩展才能装扩展」。
+
+**以后新加的扩展协议一律走独立仓库**，见下节。
 
 现成参考实现看 `src/Aether.Protocols.Beautify/`：
 壁纸网格、逐 `.lnk` 换图标、断网三级降级、协议视图宿主、缩略图缓存全在里面。
 
 想扩什么、现在扩不了什么、按什么顺序补，见
 [docs/09-扩展能力总览与扩展方案.md](../docs/09-扩展能力总览与扩展方案.md)。
+
+## 独立仓库的协议（v0.7 起）
+
+本体只做基础功能。**新加的扩展协议不在主仓库里建**，走独立仓库 `swt-mod-<id>`，
+由下载中心安装到 `modules/<id>/`。已内置的四个协议不追溯迁移。
+
+完整约定见 [docs/12 §8.5](../docs/12-总方案-W系列路线图.md)，这里只列实际会踩的坑。
+
+### SDK 怎么拿
+
+上面那句 `<Import Project="..\..\src\Aether.Sdk\Aether.Sdk.props" />` 是**相对路径**，
+只在主仓库里有效。独立仓库没有 `src/Aether.Sdk/` 这个目录，照抄必然报找不到文件。
+
+三条路，按推荐顺序：
+
+1. **NuGet 包**（W9f 要产出）：`<PackageReference Include="Aether.Sdk" Version="0.5.0" />`
+2. **把 `Aether.Sdk.props` 复制进协议仓库**，改成绝对/环境变量路径
+3. **手写 ProjectReference** 指向本地解压的 SDK，仅用于开发调试
+
+在 W9f 产出 NuGet 包之前，新建独立仓库用第 2 条。
+
+### 仓库结构
+
+```
+swt-mod-<id>/
+├─ src/<Id>/<Id>.csproj      TargetFramework=net6.0（带视图才用 net6.0-windows + UseWPF）
+├─ src/<Id>/protocol.json
+├─ .github/workflows/build.yml
+└─ README.md
+```
+
+### 两条硬约束
+
+**不得引用 `Aether.Shell`。** 那是 WPF 宿主，引用它就把协议焊死在一个具体实现上。
+要主题 token 就用 `pack://application:,,,/SWToolbox;component/Themes/...` 的 pack URI，
+运行时由宿主解析，编译期不产生依赖。
+
+**`ProjectReference` 必须带 `Private="false"`。** 否则宿主已有的 `Aether.*.dll` 会被打进
+协议包，装上去就是两份同名程序集，加载时随机命中其中一个。`Aether.Sdk.props` 里的
+`AetherSdk_StripHostAssemblies` target 已经统一剔除了一遍，独立仓库如果不用 props
+就得自己写这个 target。
+
+### 发版与索引
+
+```
+tag    v<version>
+产物   mod-<id>-<version>.zip   （内含 protocol.json + dll，顶层不带目录）
+索引   主仓库 updates.json 的 protocols[] 指向各仓库的 Release URL
+```
+
+版本兼容靠 `protocol.json` 的 `update.minShell` 与 `update.actionSet` 声明，
+**不靠程序集绑定版本号**。
