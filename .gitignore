@@ -13,6 +13,10 @@ data/
 src/*/bin/Debug/**/data/
 src/*/bin/Release/**/data/
 
+# resources/ 是 v0.5 及更早的素材目录名，v0.6 起改为 assets/，目录已从仓库移除。
+# ConfigStore.ResourcePath 的默认值仍是 "resources"，在项目根跑程序会重新建出这个目录 —— 别让它入库。
+resources/
+
 # ---- 构建产物 ----
 poc/out/
 *.zip
