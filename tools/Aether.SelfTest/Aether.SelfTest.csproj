@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -56,5 +56,28 @@
       <Visible>false</Visible>
     </None>
   </ItemGroup>
+
+  <!-- ==================================================================
+       协议目录随构建进输出目录
+       ==================================================================
+       模块加载那组测试扫的是 <输出目录>\modules\，靠 protocol.json 的 entry
+       字段加载 dll。这条规则以前不存在 —— 输出目录里的 modules 是某次手工
+       复制留下的残留，bin 一被清（Rebuild / 换机器 / CI 全新 checkout），
+       三个 native 协议就全部「dll 缺失」，失败项报的是「协议加载失败」，
+       完全指不到真因。
+
+       不能用静态的 <None Include>：modules/ 是协议项目的 OutputPath，
+       dll 在**构建期**才生成，而 None 在**评估期**就固定了文件列表。
+       全量重建时评估期 dll 还不存在 → 静默漏复制 → 下次构建才好，时灵时不灵。
+       所以放到 Build 之后用 Copy 任务做，此时 dll 一定已生成。
+       ================================================================== -->
+  <Target Name="CopyProtocolModules" AfterTargets="Build">
+    <ItemGroup>
+      <ProtocolModuleFiles Include="$(MSBuildThisFileDirectory)..\..\modules\**\*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="@(ProtocolModuleFiles)"
+          DestinationFiles="@(ProtocolModuleFiles->'$(OutDir)modules\%(RecursiveDir)%(Filename)%(Extension)')"
+          SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>
