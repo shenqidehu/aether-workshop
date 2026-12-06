@@ -257,7 +257,7 @@ P1/
 │  ├─ Aether.Protocols.Beautify/  桌面美化协议（含自绘 UI）
 │  ├─ Aether.Protocols.Optimize/  一键优化协议
 │  └─ Aether.Protocols.Diagnostics/  诊断中心协议
-├─ modules/                       协议输出目录（运行时扫描这里）
+├─ modules/                       协议输出目录（运行时扫描这里；独立仓库的扩展协议也装到这里）
 │  ├─ desktop-beautify/           ← src/Aether.Protocols.Beautify 构建产物
 │  ├─ one-click-optimize/         ← src/Aether.Protocols.Optimize 构建产物
 │  ├─ diagnostics/                ← 诊断协议；protocol.json 只此一份（无 src 侧真源）
@@ -271,6 +271,11 @@ P1/
 ```
 
 > `bin/`、`obj/`、`publish/`、`build/`、`data/` 全部由 `.gitignore` 排除，随时可删可重建。
+
+> **仓库边界（v0.7 起）**：本体只做基础功能。以后新加的扩展协议（如 AI 助手）走独立仓库
+> `swt-mod-<id>`，由下载中心安装到 `modules/`，不往主仓库里塞。已内置的美化 / 优化 / 诊断
+> 不追溯迁移——它们和本体同版本发布、共享测试套件。
+> 下载中心本身是本体：通道不能是扩展，否则成了「先装扩展才能装扩展」。
 
 **硬约束**：`Aether.Foundation` 与 `Aether.Core` **不引用 WPF**。这样降级到 WinForms 时只重写 View 层，其余全部复用。
 
