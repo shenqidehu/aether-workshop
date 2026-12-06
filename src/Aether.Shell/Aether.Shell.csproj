@@ -58,11 +58,21 @@
        ❌ 不能开 InvariantGlobalization（WPF 字体缓存会崩）
        ❌ 不能用 PublishTrimmed（WPF 官方禁用，NETSDK1168）
        ❌ 不能用 PublishSingleFile（解压到 %TEMP%，还原环境每次重解压）
+
+       ⚠️ self-contained / RuntimeIdentifier / PublishReadyToRun **刻意不写在这里**。
+       它们由 tools/publish.ps1 用命令行参数提供：
+           -r win-x64   self-contained true   -p:PublishReadyToRun=true
+       （命令行里是双横线的 self-contained 开关，XML 注释写不下双横线，这里省掉）
+
+       为什么不能写进 csproj：写在 Release 的 PropertyGroup 里，`dotnet build -c Release`
+       也会变成 self-contained，而 Aether.SelfTest 引用了本项目
+       （W2b-2 起，为了让 CreateView 能加载 SWToolbox 程序集），
+       于是报 NETSDK1151「self-contained 可执行文件不能被非 self-contained 的可执行文件引用」。
+       Debug 构建不受影响，所以这个坑只在 CI 的 Release 全量构建里暴露。
+
+       发版请一律走 tools/publish.ps1，不要用 VS 的发布向导（它会漏掉这些参数）。
        ================================================================== -->
   <PropertyGroup Condition="'$(Configuration)'=='Release'">
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <SelfContained>true</SelfContained>
-    <PublishReadyToRun>true</PublishReadyToRun>
     <PublishSingleFile>false</PublishSingleFile>
     <PublishTrimmed>false</PublishTrimmed>
     <InvariantGlobalization>false</InvariantGlobalization>
