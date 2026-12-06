@@ -178,10 +178,11 @@
 
     <!-- ==================== 滚动条 ==================== -->
 
-    <!-- 拇指只在长度方向设下限：竖条宽 10，横向设 44 会溢出轨道 -->
+    <!-- 拇指：长度方向下限 44，宽度方向跟着滚动条走 44
+         （原来宽度取 Size.ScrollBar=10，那是细条时代的取值）。 -->
     <Style x:Key="Control.ScrollBar.Thumb" TargetType="Thumb">
         <Setter Property="MinHeight" Value="{StaticResource Size.ScrollThumb}" />
-        <Setter Property="MinWidth" Value="{StaticResource Size.ScrollBar}" />
+        <Setter Property="MinWidth" Value="{StaticResource Size.ScrollBar.Touch}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
@@ -194,17 +195,75 @@
     </Style>
 
     <!-- 触摸滚动条。
-         刻意不画 PART_LineUpButton / PART_LineDownButton：系统模板里它们是 17×17，
-         红外触摸点不中。轨道两端的 RepeatButton 一并 Collapsed ——
-         Collapsed 元素不进 UI Automation 树，拇指仍按 Track 的 decrease/increase 长度定位，
-         拖动与比例都不受影响；翻页交给触摸拖动（Control.ScrollViewer.Touch 开 PanningMode）。 -->
+         ============================================================
+         Win7 实机反馈：PanningMode 触摸拖动不工作 —— 红外触摸屏 + Win7 的
+         WPF 触摸栈不支持 ScrollViewer 的 panning。所以原来「箭头按钮 Collapsed、
+         翻页交给触摸拖动」的设计前提不成立，结果是**完全没有可点的滚动条**。
+
+         改法：
+           1. 箭头按钮恢复，44×44（系统模板是 17×17，红外点不中）
+           2. 滚动条宽度 10 → 44（Size.ScrollBar.Touch）：
+              10 DIP 宽的条上既画箭头又保证 44 热区是不可能的
+           3. 拇指 MinWidth 同步到 44
+           4. PanningMode 保留 —— 能用就多一条路，不能用也不影响滚动条
+
+         滚动条占宽 44，在 1920 宽的窗口里是 2.3%，可接受。
+         Track 内部的 Decrease/IncreaseRepeatButton 仍 Collapsed：那是「点轨道空白
+         翻页」的区域，垂直方向高度有几百 px，留着会让整条轨道都变成可点区，
+         误触率比便利性高。翻页只靠箭头和拖拇指。
+         ============================================================ -->
     <Style x:Key="Control.ScrollBar" TargetType="ScrollBar">
         <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Width" Value="{StaticResource Size.ScrollBar.Touch}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
                     <Grid Background="{TemplateBinding Background}">
-                        <Track x:Name="PART_Track"
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <!-- 上箭头 -->
+                        <RepeatButton x:Name="PART_LineUpButton" Grid.Row="0"
+                                      Command="ScrollBar.LineUpCommand"
+                                      Focusable="False"
+                                      AutomationProperties.Name="向上滚动">
+                            <RepeatButton.Template>
+                                <ControlTemplate TargetType="RepeatButton">
+                                    <Border x:Name="bd" Background="Transparent"
+                                            Width="{StaticResource Size.Hit}"
+                                            Height="{StaticResource Size.Hit}">
+                                        <Path x:Name="arrow"
+                                              Width="{StaticResource Size.Icon.S}"
+                                              Height="{StaticResource Size.Icon.S}"
+                                              Stretch="Uniform"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              Fill="{StaticResource Brush.TextDim}"
+                                              Data="M0,8 L8,0 L16,8 Z" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="bd" Property="Background"
+                                                    Value="{StaticResource Brush.CardHover}" />
+                                            <Setter TargetName="arrow" Property="Fill"
+                                                    Value="{StaticResource Brush.Text}" />
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="bd" Property="Background"
+                                                    Value="{StaticResource Brush.CardActive}" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="arrow" Property="Opacity" Value="0.3" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </RepeatButton.Template>
+                        </RepeatButton>
+
+                        <Track x:Name="PART_Track" Grid.Row="1"
                                IsDirectionReversed="True"
                                Minimum="{TemplateBinding Minimum}"
                                Maximum="{TemplateBinding Maximum}"
@@ -222,6 +281,44 @@
                                               Visibility="Collapsed" Focusable="False" />
                             </Track.IncreaseRepeatButton>
                         </Track>
+
+                        <!-- 下箭头 -->
+                        <RepeatButton x:Name="PART_LineDownButton" Grid.Row="2"
+                                      Command="ScrollBar.LineDownCommand"
+                                      Focusable="False"
+                                      AutomationProperties.Name="向下滚动">
+                            <RepeatButton.Template>
+                                <ControlTemplate TargetType="RepeatButton">
+                                    <Border x:Name="bd" Background="Transparent"
+                                            Width="{StaticResource Size.Hit}"
+                                            Height="{StaticResource Size.Hit}">
+                                        <Path x:Name="arrow"
+                                              Width="{StaticResource Size.Icon.S}"
+                                              Height="{StaticResource Size.Icon.S}"
+                                              Stretch="Uniform"
+                                              HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"
+                                              Fill="{StaticResource Brush.TextDim}"
+                                              Data="M0,0 L16,0 L8,8 Z" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="bd" Property="Background"
+                                                    Value="{StaticResource Brush.CardHover}" />
+                                            <Setter TargetName="arrow" Property="Fill"
+                                                    Value="{StaticResource Brush.Text}" />
+                                        </Trigger>
+                                        <Trigger Property="IsPressed" Value="True">
+                                            <Setter TargetName="bd" Property="Background"
+                                                    Value="{StaticResource Brush.CardActive}" />
+                                        </Trigger>
+                                        <Trigger Property="IsEnabled" Value="False">
+                                            <Setter TargetName="arrow" Property="Opacity" Value="0.3" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </RepeatButton.Template>
+                        </RepeatButton>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Orientation" Value="Horizontal">
@@ -232,11 +329,9 @@
             </Setter.Value>
         </Setter>
         <Style.Triggers>
-            <Trigger Property="Orientation" Value="Vertical">
-                <Setter Property="Width" Value="{StaticResource Size.ScrollBar}" />
-            </Trigger>
             <Trigger Property="Orientation" Value="Horizontal">
-                <Setter Property="Height" Value="{StaticResource Size.ScrollBar}" />
+                <Setter Property="Width" Value="Auto" />
+                <Setter Property="Height" Value="{StaticResource Size.ScrollBar.Touch}" />
             </Trigger>
         </Style.Triggers>
     </Style>
