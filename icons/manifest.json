@@ -1,0 +1,110 @@
+{
+    "version":  1,
+    "updated":  "2026-12-04",
+    "items":  [
+                  {
+                      "id":  "ic-browser",
+                      "name":  "浏览器",
+                      "file":  "images/ic-browser.png",
+                      "width":  512,
+                      "height":  512,
+                      "size":  31852,
+                      "sha256":  "aa8f3f58b861fa58ba59a9f4ceb0dcdfef3629bd6553ca3e36b09df3a33906c9",
+                      "tags":  [
+                                   "常用"
+                               ],
+                      "note":  ""
+                  },
+                  {
+                      "id":  "ic-media",
+                      "name":  "播放器",
+                      "file":  "images/ic-media.png",
+                      "width":  512,
+                      "height":  512,
+                      "size":  22936,
+                      "sha256":  "a866c1d2dca1cee509eeabf15b1aeeb168cef7e5069c0be9ffe646d3a49fb7d9",
+                      "tags":  [
+                                   "常用"
+                               ],
+                      "note":  ""
+                  },
+                  {
+                      "id":  "ic-folder",
+                      "name":  "文件夹",
+                      "file":  "images/ic-folder.png",
+                      "width":  512,
+                      "height":  512,
+                      "size":  17909,
+                      "sha256":  "e47f8df4b55b54459474050cce9496d2b0bc0cdbd137b97234fb6d556ec82d2e",
+                      "tags":  [
+                                   "系统"
+                               ],
+                      "note":  ""
+                  },
+                  {
+                      "id":  "ic-game",
+                      "name":  "游戏",
+                      "file":  "images/ic-game.png",
+                      "width":  512,
+                      "height":  512,
+                      "size":  19761,
+                      "sha256":  "8c0323c7dddaf81b7b7bbead58cefee042be8b7998d85dd7ae0d10cb99008503",
+                      "tags":  [
+                                   "娱乐"
+                               ],
+                      "note":  ""
+                  },
+                  {
+                      "id":  "ic-music",
+                      "name":  "音乐",
+                      "file":  "images/ic-music.png",
+                      "width":  512,
+                      "height":  512,
+                      "size":  17965,
+                      "sha256":  "e04b00c747388584452a9df63cad0cee15ed251247ef48330891e29da1764382",
+                      "tags":  [
+                                   "娱乐"
+                               ],
+                      "note":  ""
+                  },
+                  {
+                      "id":  "ic-code",
+                      "name":  "开发",
+                      "file":  "images/ic-code.png",
+                      "width":  512,
+                      "height":  512,
+                      "size":  16101,
+                      "sha256":  "bb46f020c633087a1316c66232676e56f869c162aee0959ea390a075512c9739",
+                      "tags":  [
+                                   "工具"
+                               ],
+                      "note":  ""
+                  },
+                  {
+                      "id":  "ic-settings",
+                      "name":  "设置",
+                      "file":  "images/ic-settings.png",
+                      "width":  512,
+                      "height":  512,
+                      "size":  24901,
+                      "sha256":  "f65187a2d9144638d2ae2915a680ca6a6a3194db4595e584f8f4d3be61a33221",
+                      "tags":  [
+                                   "系统"
+                               ],
+                      "note":  ""
+                  },
+                  {
+                      "id":  "ic-star",
+                      "name":  "收藏",
+                      "file":  "images/ic-star.png",
+                      "width":  512,
+                      "height":  512,
+                      "size":  18424,
+                      "sha256":  "1d5864ec96dc9dbe3f1ad869d0a91d95f578c4fc5fca643b70a5be29315b98c6",
+                      "tags":  [
+                                   "常用"
+                               ],
+                      "note":  ""
+                  }
+              ]
+}

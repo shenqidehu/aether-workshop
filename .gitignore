@@ -27,6 +27,12 @@ desktop.ini
 # ---- 资源仓库 ----
 # assets/ 必须提交：它是目标机运行时拉取的素材（v0.6 起由根级 icons/ + wallpapers/ 归并而来）。
 # 单张素材控制在 200 KB 以内，教室网络拉一整套要够快。
+#
+# 根级的 wallpapers/ 与 icons/ 是**旧版本兼容副本**，不要删：
+#   v0.4.2 及更早的版本读自己 repo.json 里的目录名（默认就是 wallpapers / icons），
+#   它们没有 v0.6 新加的「assets/ ↔ 根级」双向回退链，删了这些机器会直接 404。
+#   实测：推送后 assets/wallpapers/manifest.json 是 200，wallpapers/manifest.json 是 404。
+#   成本 2.1 MB，换旧版本仍能拉到素材。新版本走 assets/，不看这两份。
 *.psd
 *.ai
 *.xcf
