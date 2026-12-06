@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "_note": "发版时由 tools/publish.ps1 -Zip 自动回填 shell.sha256 / shell.size / shell.url 的版本号；协议条目的 latest 由各 modules/<id>/protocol.json 的 version 同步。手工改本文件时 sha256 留空 = 跳过校验（只告警），不填 size = 不校验大小。",
+  "_note": "shell 段由发版流程自动回填：正式发版走 CI（push tag 后由 build-release.yml 用实际 zip 的 sha256/size 回填并提交回 main），本地 tools/publish.ps1 -Zip 只用于本地验证 —— 两者打包字节不同、哈希也不同，清单必须以 CI 回填的为准。协议条目的 latest 由各 modules/<id>/protocol.json 的 version 同步。手工改本文件时 sha256 留空 = 跳过校验（只告警），不填 size = 不校验大小。",
   "shell": {
     "latest": "0.6.0",
     "minOs": "6.1",
