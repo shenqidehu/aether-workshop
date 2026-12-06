@@ -22,7 +22,7 @@ modules/my-protocol/
   "name": "我的协议",
   "subtitle": "一句话说明",
   "version": "1.0.0",
-  "author": "YG",
+  "author": "提瓦特闪光",
   "accent": "#A855F7",
   "order": 100,
   "type": "native",

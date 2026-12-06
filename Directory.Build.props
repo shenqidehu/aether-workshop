@@ -10,10 +10,10 @@
 
     ⚠️ 版本号刻意不在这里统一。
        各项目的 <Version> 是「模块契约」的一部分，不是构建噪音：
-         Aether.Shell       0.4.2  ← 工具箱本体版本（CI 按它校验 tag）
+         Aether.Shell       0.6.0  ← 工具箱本体版本（CI 按它校验 tag）
          Aether.Sdk         0.5.0  ← 第三方模块开发包版本
-         美化 / 优化 / 诊断   0.3.1 / 0.4.0 / 0.1.0  ← 各自独立发版
-       模块版本会写进 modules/<id>/protocol.json 并参与 v0.6 的更新比对，
+         美化 / 优化 / 诊断 / starter-kit   0.4.0 / 0.6.0 / 0.1.0 / 0.2.0  ← 各自独立发版
+       模块版本会写进 modules/<id>/protocol.json 并参与更新比对，
        统一成一个号会让「哪个模块需要更新」彻底失去判断依据。
        要改产品版本，改 src/Aether.Shell/Aether.Shell.csproj 的 <Version>。
 
@@ -44,6 +44,15 @@
 
     <!-- 不生成 XML 文档文件：没有对外 API 消费方，省掉 9 份冗余 xml -->
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <!-- 许可与版权 -->
+  <!-- LICENSE 文件是正文；这里是元数据，供 NuGet 打包（Aether.Sdk）与
+       exe 文件属性使用。缺 PackageLicenseExpression 时 nuget.org 会拒绝推送。 -->
+  <PropertyGroup>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Copyright>Copyright (c) 2026 提瓦特闪光</Copyright>
+    <Authors>提瓦特闪光</Authors>
   </PropertyGroup>
 
   <!-- 仓库根路径，供构建目标与脚本复用 -->

@@ -7,7 +7,7 @@
     <RootNamespace>Aether.SelfTest</RootNamespace>
     <AssemblyName>Aether.SelfTest</AssemblyName>
     <Version>0.3.0</Version>
-    <Company>YG</Company>
+    <Company>提瓦特闪光</Company>
     <Product>银狼 · 以太工坊</Product>
     <Description>能力层自测：不依赖 UI，直接调 ExecutionEngine；同时验证模块加载与协议视图</Description>
     <NoWarn>$(NoWarn);CA1416</NoWarn>

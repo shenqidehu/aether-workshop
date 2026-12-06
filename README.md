@@ -12,6 +12,7 @@
   <img alt="size" src="https://img.shields.io/badge/size-64.89%20MB-22D3EE?style=flat-square">
   <img alt="startup" src="https://img.shields.io/badge/startup-~1%20s-34D399?style=flat-square">
   <img alt="version" src="https://img.shields.io/badge/version-v0.6.0-A855F7?style=flat-square">
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-34D399?style=flat-square">
 </p>
 <p>
   <a href="https://github.com/shenqidehu/aether-workshop/actions/workflows/build-release.yml"><img alt="build" src="https://github.com/shenqidehu/aether-workshop/actions/workflows/build-release.yml/badge.svg"></a>
@@ -360,4 +361,15 @@ AtomGit 没有与 GitHub Actions 兼容的 CI 引擎，也没有等价的 Releas
 
 ## 许可
 
-个人项目，未定。
+[MIT](LICENSE) © 2026 提瓦特闪光
+
+可以自由使用、修改、分发、商用，唯一要求是保留版权声明与许可声明。
+
+| 内容 | 许可 | 说明 |
+|---|---|---|
+| 源码（`src/`、`tools/`） | MIT | |
+| 素材（`assets/`、`wallpapers/`、`icons/`） | MIT | 由 [`tools/make-assets.ps1`](tools/make-assets.ps1) 程序化生成（GDI+ 画渐变与几何图形，固定随机种子），**不含任何第三方版权素材** |
+| 文档（`docs/`、各 `*.md`） | MIT | |
+| 第三方依赖 | — | 仅 `System.Drawing.Common 6.0.0`（微软官方包，MIT） |
+
+> 本项目**零第三方 NuGet 依赖**（除上面那一个微软官方包）。发布包里的 .NET 6 运行时与 WPF 由微软以 MIT 许可分发。

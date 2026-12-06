@@ -5,7 +5,7 @@
     <RootNamespace>Aether.Foundation</RootNamespace>
     <AssemblyName>Aether.Foundation</AssemblyName>
     <Version>0.1.0</Version>
-    <Company>YG</Company>
+    <Company>提瓦特闪光</Company>
     <Product>银狼 · 以太工坊</Product>
     <Description>基础层：路径解析、JSON、结果类型、环境探测、提权。不引用 WPF。</Description>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

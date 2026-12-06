@@ -7,7 +7,7 @@
     <RootNamespace>Aether.Shell</RootNamespace>
     <AssemblyName>SWToolbox</AssemblyName>
     <Version>0.6.0</Version>
-    <Company>YG</Company>
+    <Company>提瓦特闪光</Company>
     <Product>银狼 · 以太工坊</Product>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\aether.ico</ApplicationIcon>

@@ -10,7 +10,7 @@
     <RootNamespace>Aether.PoC</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <Version>0.1.0</Version>
-    <Company>YG</Company>
+    <Company>提瓦特闪光</Company>
     <Product>银狼 · 以太工坊 PoC</Product>
     <SatelliteResourceLanguages>zh-Hans</SatelliteResourceLanguages>
     <DebugType>none</DebugType>

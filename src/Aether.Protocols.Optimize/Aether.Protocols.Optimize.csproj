@@ -6,7 +6,7 @@
     <RootNamespace>Aether.Protocols.Optimize</RootNamespace>
     <AssemblyName>Aether.Protocol.Optimize</AssemblyName>
     <Version>0.6.0</Version>
-    <Company>YG</Company>
+    <Company>提瓦特闪光</Company>
     <Product>银狼 · 以太工坊</Product>
     <Description>一键优化协议 —— 结束 360 / 默认浏览器 / 视频关联</Description>
     <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>

@@ -5,7 +5,7 @@
     <RootNamespace>Aether.Sdk</RootNamespace>
     <AssemblyName>Aether.Sdk</AssemblyName>
     <Version>0.5.0</Version>
-    <Company>YG</Company>
+    <Company>提瓦特闪光</Company>
     <Product>银狼 · 以太工坊</Product>
     <Description>协议开发工具包：一次引用拿到 Core / Capabilities / Foundation，外加构造动作与校验权限的便利封装</Description>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>

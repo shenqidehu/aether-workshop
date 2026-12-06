@@ -6,7 +6,7 @@
     <RootNamespace>Aether.Protocols.Beautify</RootNamespace>
     <AssemblyName>Aether.Protocol.Beautify</AssemblyName>
     <Version>0.4.0</Version>
-    <Company>YG</Company>
+    <Company>提瓦特闪光</Company>
     <Product>银狼 · 以太工坊</Product>
     <Description>桌面美化协议 —— 壁纸切换 / 桌面图标替换 / 资源仓库浏览</Description>
     <!-- 依赖 dll 由主程序目录提供，不复制 -->

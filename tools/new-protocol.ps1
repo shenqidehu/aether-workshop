@@ -118,7 +118,7 @@ $manifestTemplate = @'
   "name": "{{NAME}}",
   "subtitle": "{{SUBTITLE}}",
   "version": "0.1.0",
-  "author": "YG",
+  "author": "提瓦特闪光",
   "icon": "{{ICON}}",
   "accent": "{{ACCENT}}",
   "order": {{ORDER}},

@@ -5,7 +5,7 @@
     <RootNamespace>Aether.Core</RootNamespace>
     <AssemblyName>Aether.Core</AssemblyName>
     <Version>0.1.0</Version>
-    <Company>YG</Company>
+    <Company>提瓦特闪光</Company>
     <Product>银狼 · 以太工坊</Product>
     <Description>应用层：协议管理、执行引擎、配置、日志。不引用 WPF。</Description>
   </PropertyGroup>

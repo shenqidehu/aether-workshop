@@ -14,7 +14,7 @@
     <LangVersion>10.0</LangVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
-    <Company>YG</Company>
+    <Company>提瓦特闪光</Company>
     <Product>银狼 · 以太工坊</Product>
 
     <!-- 带 WPF 视图的模块请在 csproj 里自行覆盖这两个属性：
