@@ -9,9 +9,9 @@
   <img alt="platform" src="https://img.shields.io/badge/platform-Windows%207%20SP1%2B-0078D6?style=flat-square">
   <img alt="runtime" src="https://img.shields.io/badge/.NET-6.0.36%20self--contained-512BD4?style=flat-square">
   <img alt="ui" src="https://img.shields.io/badge/UI-WPF-A855F7?style=flat-square">
-  <img alt="size" src="https://img.shields.io/badge/size-141.7%20MB-22D3EE?style=flat-square">
-  <img alt="startup" src="https://img.shields.io/badge/startup-765%20ms-34D399?style=flat-square">
-  <img alt="status" src="https://img.shields.io/badge/M4-done-34D399?style=flat-square">
+  <img alt="size" src="https://img.shields.io/badge/size-64.89%20MB-22D3EE?style=flat-square">
+  <img alt="startup" src="https://img.shields.io/badge/startup-~1%20s-34D399?style=flat-square">
+  <img alt="version" src="https://img.shields.io/badge/version-v0.6.0-A855F7?style=flat-square">
 </p>
 <p>
   <a href="https://github.com/shenqidehu/aether-workshop/actions/workflows/build-release.yml"><img alt="build" src="https://github.com/shenqidehu/aether-workshop/actions/workflows/build-release.yml/badge.svg"></a>
@@ -73,14 +73,18 @@
 
 ## 功能规划
 
-以「协议」为单位的插件化架构，四个首批协议：
+以「协议」为单位的插件化架构。v0.6.0 内置四个：
 
-| 协议 | 做什么 | 状态 |
-|---|---|---|
-| **桌面美化** | 从 GitHub 仓库拉壁纸与图标，一键换壁纸；对桌面上每个 `.lnk` 单独换图标 | ✅ 可用 |
-| **一键优化** | 退出 360 全家桶；默认浏览器改为带自定义 profile 的 Firefox；视频文件默认用 VLC 打开 | 待开发 |
-| **资源下载** | 输入 GitHub 仓库或任意 URL，浏览并下载；内置多线程下载器；可被 Firefox 插件接管 | 待开发 |
-| **诊断中心** | 22 项环境体检、三层日志、崩溃捕获、一键生成诊断报告包 | 骨架已跑通 |
+| 协议 | 版本 | 做什么 | 状态 |
+|---|---|---|---|
+| **桌面美化** | 0.4.0 | 从素材仓库拉壁纸与图标，一键换壁纸；对桌面上每个 `.lnk` 单独换图标 | ✅ 可用 |
+| **一键优化** | 0.6.0 | 退出 360 全家桶；默认浏览器改为带自定义 profile 的 Firefox；视频文件默认用 VLC 打开 | ✅ 可用 |
+| **诊断中心** | 0.1.0 | 环境体检、三层日志、崩溃捕获、一键生成诊断报告包 | ✅ 可用 |
+| **starter-kit** | 0.2.0 | 声明式协议示例（`protocol.json` + `actions.json`，不写 C#） | ✅ 示例 |
+| **下载中心** | — | 统一获取通道：扩展协议 + 运行时依赖 + 系统更新 + 驱动 + 素材 + 自定义下载，Firefox 双向整合 | 🔭 v0.7.0 规划 |
+| **AI 助手** | — | 接 `win7-agent`（**外部项目**，Win7 上的单文件 Python AI Agent），自然语言诊断与运维 | 🔭 v1.1.0 规划 |
+
+「下载中心」（含原「资源下载」与「Firefox 联动」）已提升为完整协议，排在 v0.7.0，见 [路线图](#路线图)。
 
 ### 桌面美化怎么用
 
@@ -92,9 +96,11 @@
 重启被还原后 → 点工具箱右下角「执行」→ 3 秒恢复
 ```
 
-壁纸与图标来自本仓库的 [`wallpapers/`](wallpapers/) 与 [`icons/`](icons/) 目录，
-由 [`tools/make-assets.ps1`](tools/make-assets.ps1) 程序化生成，随时可以替换成自己的素材。
+壁纸与图标来自本仓库的 [`assets/`](assets/) 目录（`assets/wallpapers/` + `assets/icons/`），
+由 [`tools/make-assets.ps1`](tools/make-assets.ps1) 与 [`tools/make-brand-assets.py`](tools/make-brand-assets.py) 程序化生成，随时可以替换成自己的素材。
 断网时自动降级到本地已下载的素材，不会卡住。
+
+> 根级 `wallpapers/` 与 `icons/` 是 **v0.4.2 及更早版本的兼容副本**（旧版 `repo.json` 默认写死这两个目录名，没有回退链）。新版本一律读 `assets/`，这两份不要删。
 
 <p align="center">
   <img src="docs/m3-beautify.png" width="49%" alt="壁纸页（Windows 11）">
@@ -115,8 +121,8 @@
 | 架构 | MVVM，五层分离 | View / ViewModel / Core / Capabilities / Foundation |
 | 目标框架 | `net6.0-windows` | |
 | RID | `win-x64` | |
-| 发布体积 | **140.9 MB / 302 文件** | 含完整 .NET 运行时 |
-| 启动 | **404 ms**（Win11 实测） | Win7 预计 3–5 s |
+| 发布体积 | **64.89 MB**（zip） | 解压后约 140 MB，含完整 .NET 运行时 |
+| 启动 | **≥600 ms**（启动动画下限） | Win7 VM 实测 2.6 s（v0.4.2 数据） |
 
 > ⚠️ **不能用 .NET 7+**。微软 2022-06-21 明确 "They will not be supported with .NET 7+"，.NET 7 从未支持 Win7。.NET 6 是唯一可选。
 
@@ -193,33 +199,39 @@ publish/win-x64/
 
 ```powershell
 # 1. 改版本（唯一真源）
-#    src/Aether.Shell/Aether.Shell.csproj → <Version>0.4.3</Version>
+#    src/Aether.Shell/Aether.Shell.csproj → <Version>X.Y.Z</Version>
 #    左下角 "构建 vX.Y.Z" 从程序集读取，不需要再动 XAML
 
 # 2. 提交并推送
 git add -A
-git commit -m "release: v0.4.3 —— ..."
+git commit -m "release: vX.Y.Z —— ..."
 git push origin main
 
 # 3. 打 tag 触发发布
-git tag v0.4.3
-git push origin v0.4.3
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
 tag 与 csproj 版本不一致时 CI 直接 fail 并说明差在哪，不会产出号不对的包。
+
+> **`updates.json` 不用手改**。CI 打完包会用**实际产物**的 `sha256` / `size` 回填 `shell` 段并提交回 `main`（commit 带 `[skip ci]`）。本地 `publish.ps1 -Zip` 打的包与 CI 字节不同、哈希也不同，清单必须以 CI 回填的为准。
 
 ### 流水线做了什么
 
 1. `windows-2022` + `actions/setup-dotnet` 装 .NET 6.0.x
 2. 缓存 NuGet（含 self-contained 的 runtime pack，二次构建约省 2 分钟）
-3. `tools/publish.ps1 -Output publish/win-x64 -Zip` —— 与本地**同一份**脚本
-4. 冒烟检查 `coreclr.dll` / `hostfxr.dll` / `hostpolicy.dll` / `PresentationFramework.dll` 是否就位
-5. zip + SHA256 → `upload-artifact`（保留 30 天）
-6. tag 事件下 `gh release create --generate-notes`，资产名与校验值写进构建摘要
+3. 读取版本并校验 tag 一致性（不一致直接 fail）
+4. **全量构建校验**：`dotnet build AetherWorkshop.sln` 必须 0 警告 0 错误，并跑 `Aether.SelfTest`
+5. `tools/publish.ps1 -Output publish/win-x64 -Zip` —— 与本地**同一份**脚本
+6. 收集产物信息（文件名 / 大小 / SHA256 / 字节数）
+7. **产物自检**：解压 zip 验目录结构与 `FileVersion`
+8. `upload-artifact` 存档（保留 30 天）
+9. tag 事件下 `gh release create --generate-notes`，资产名与校验值写进构建摘要
+10. **回填 `updates.json`**：用实际产物的 `sha256` / `size` 改写 `shell` 段，提交回 `main`（带 `[skip ci]`，防循环触发）
 
 ### 为什么不在本地打包装箱
 
-- self-contained + ReadyToRun 产物 141.7 MB，不来回上传
+- self-contained + ReadyToRun 产物 zip 64.89 MB，不来回上传
 - CI 环境干净，能回答"别人拿到源码能不能编出一样的东西"
 - 三条禁令写在脚本里，CI 上没有人手滑加 `PublishTrimmed`
 
@@ -231,29 +243,45 @@ AtomGit 没有与 GitHub Actions 兼容的 CI，那边只做代码镜像；Actio
 
 ```
 P1/
-├─ .github/workflows/              CI：自动编译 + 发版
+├─ .github/workflows/              CI：构建校验 + 自动发版 + 回填 updates.json
 ├─ global.json                     SDK 锁 6.0.x（防误用新版编出 Win7 跑不了的产物）
+├─ Directory.Build.props           公共编译属性（LangVersion / 确定性构建 / 卫星语言）
+├─ AetherWorkshop.sln              9 个项目（src 8 个 + tools 1 个）
+├─ updates.json                    更新器清单（shell 段由 CI 回填）
 ├─ src/
-│  ├─ Aether.Foundation/          基础层：路径变量、JSON、结果类型、环境、提权
+│  ├─ Aether.Foundation/          基础层：路径变量、JSON、结果类型、环境、提权、ProtocolScope
+│  ├─ Aether.Capabilities/        能力层：注册表 / 快捷方式 / 图标 / 壁纸 / 进程 / HTTP / 更新
 │  ├─ Aether.Core/                应用层：协议管理、执行引擎、配置、日志、MVVM 基类
-│  ├─ Aether.Capabilities/        能力层：注册表 / 快捷方式 / 图标 / 壁纸 / 进程 / HTTP
+│  ├─ Aether.Sdk/                 协议开发 SDK（模块只依赖它 + Foundation/Capabilities）
 │  ├─ Aether.Shell/               WPF 主程序
 │  ├─ Aether.Protocols.Beautify/  桌面美化协议（含自绘 UI）
 │  ├─ Aether.Protocols.Optimize/  一键优化协议
 │  └─ Aether.Protocols.Diagnostics/  诊断中心协议
-├─ modules/                       协议目录（运行时扫描这里）
-├─ wallpapers/                    壁纸素材仓库（images/ + manifest.json）
-├─ icons/                         图标素材仓库（images/ + manifest.json）
-├─ docs/                          设计文档
+├─ modules/                       协议输出目录（运行时扫描这里）
+│  ├─ desktop-beautify/           ← src/Aether.Protocols.Beautify 构建产物
+│  ├─ one-click-optimize/         ← src/Aether.Protocols.Optimize 构建产物
+│  ├─ diagnostics/                ← 诊断协议；protocol.json 只此一份（无 src 侧真源）
+│  └─ starter-kit/                声明式协议（protocol.json + actions.json，无 dll）
+├─ assets/                        素材仓库（wallpapers/ + icons/，新版本读这里）
+├─ wallpapers/  icons/            旧版本兼容副本（v0.4.2 及更早读这里，勿删）
+├─ docs/                          设计文档（archive/ 为已作废的历史方案）
 ├─ tools/                         构建、发布、VM、环境检测、素材生成脚本
-└─ poc/                           M0.5 可行性验证
+│  └─ Aether.SelfTest/            自测工具（进 sln，CI 会跑）
+└─ poc/                           M0.5 可行性验证源码（已脱离 sln，仅存档）
 ```
+
+> `bin/`、`obj/`、`publish/`、`build/`、`data/` 全部由 `.gitignore` 排除，随时可删可重建。
 
 **硬约束**：`Aether.Foundation` 与 `Aether.Core` **不引用 WPF**。这样降级到 WinForms 时只重写 View 层，其余全部复用。
 
 ## 加一个协议
 
-不需要改主程序一行代码。当前只支持 **native（C# DLL）** 一种形态。
+不需要改主程序一行代码。支持两种形态：
+
+- **native** —— C# DLL，实现 `Aether.Core.Protocols.IProtocol`
+- **declarative** —— 只写 `protocol.json` + `actions.json`，由内置的 27 个 action 组合而成，不编译代码（见 `modules/starter-kit/`）
+
+下面是 native 形态：
 
 ```
 modules/my-protocol/
@@ -279,7 +307,9 @@ modules/my-protocol/
 
 | 文档 | 说明 |
 |---|---|
-| [docs/03-总体设计方案-v3.md](docs/03-总体设计方案-v3.md) | **主方案**：架构、扩展规范、四个功能设计、风险矩阵 |
+| **[docs/12-总方案-W系列路线图.md](docs/12-总方案-W系列路线图.md)** | 🔑 **唯一主线**：v0.6→v1.0 排期、依赖图、验收标准、实施记录 |
+| **[HANDOFF.md](HANDOFF.md)** | 🔑 **接手入口**：架构、构建命令、进度、硬约束、陷阱清单 |
+| [docs/03-总体设计方案-v3.md](docs/03-总体设计方案-v3.md) | 主方案：架构、扩展规范、四个功能设计、风险矩阵 |
 | [docs/04-PoC验证结论.md](docs/04-PoC验证结论.md) | Win7 SP1 x64 实测报告 |
 | [docs/05-M3-桌面美化.md](docs/05-M3-桌面美化.md) | 美化协议设计：仓库结构、配置格式、降级策略 |
 | [docs/09-扩展能力总览与扩展方案.md](docs/09-扩展能力总览与扩展方案.md) | 扩展能力盘点、11 条缺口、四阶段扩展方案 |
@@ -288,18 +318,16 @@ modules/my-protocol/
 
 ## 路线图
 
-| 里程碑 | 内容 | 状态 |
+M 编号（M0–M8）已在 v0.6 合并进 W 编号，完整排期见 [docs/12-总方案-W系列路线图.md](docs/12-总方案-W系列路线图.md)。
+
+| 版本 | 内容 | 状态 |
 |---|---|---|
-| M0 | 方案评审 | ✅ |
-| M0.5 | PoC 验证（.NET 6 SC + WPF 在 Win7 SP1 x64） | ✅ |
-| M1 | 骨架：Foundation + Core + WPF 壳 + 导航 + 主题 + 模块加载 + 日志 | ✅ |
-| M2 | 能力层：Http/Mirror、Registry、Shell(lnk)、Icon、Wallpaper、Process | ✅ |
-| M3 | 桌面美化协议：壁纸网格 / 图标替换 / 仓库拉取 / 断网降级 | ✅ |
-| M4 | 一键优化协议 | ✅ |
-| M5 | 诊断中心完整版 | ⏳ |
-| M6 | 资源下载协议 | ⏳ |
-| M7 | Firefox 联动 | ⏳ |
-| M8 | 打磨 + 真机验证 + 打包 | ⏳ |
+| v0.4.2 | M0–M4：PoC 验证、骨架、能力层、桌面美化、一键优化 | ✅ |
+| **v0.6.0** | **W1–W7 地基重构**：项目结构、主题三件套、配置系统、更新器、权限收口、品牌素材 | ✅ **当前** |
+| v0.7.0 | 协议补齐：诊断中心完整版、**下载中心**（统一获取通道）+ 启动进程能力 | ⏳ |
+| v0.8.0 | 系统补齐：系统更新与驱动检测引导、协议依赖解析 | ⏳ |
+| v1.0.0 | 生态与发布：模块市场、热重载与编排、全矩阵测试 | ⏳ |
+| v1.1.0 | 智能层：**AI 助手协议**（W13），接 `win7-agent` | 🔭 |
 
 ## 环境
 
