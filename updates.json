@@ -5,8 +5,8 @@
     "latest": "0.6.0",
     "minOs": "6.1",
     "url": "https://github.com/shenqidehu/aether-workshop/releases/download/v0.6.0/aether-workshop-v0.6.0-win7-x64.zip",
-    "sha256": "5F3A72D7C9A04A3925EB4C3779A3A85835B39CDB8EB036CE44906956067F3DF0",
-    "size": 67940324,
+    "sha256": "57AE046C20FD19FB2DEF40559DE6405573074A5058E005EED46CF2758257D7E5",
+    "size": 67941564,
     "notes": "v0.6.0 地基重构：UI 重置与动效、优化协议四层重置、本地素材与 exe 图标、更新器、配置系统、权限收口。"
   },
   "protocols": [
